@@ -980,6 +980,12 @@
       '<form class="field" id="profform" hidden style="margin-top:14px"><input id="profname" placeholder="Nombre" maxlength="20" autocomplete="off"><button class="btn acc">Crear perfil</button></form>' +
       (S.profiles.length > 1 ? '<p style="margin:12px 0 0"><button class="btn sm ghost" data-act="delprof">Borrar el perfil «' + esc(prof().name) + '»</button></p>' : '') + '</div>' +
 
+      '<div class="box"><h2>Al abrir Kinora</h2><p>Elige quién va a ver y disfruta la intro con movimiento y sonido.</p><div class="chips" style="padding:0;margin-top:12px">' +
+        '<button class="chip' + (S.intro !== false ? ' on' : '') + '" data-act="intro" aria-pressed="' + (S.intro !== false) + '">Intro al abrir</button>' +
+        '<button class="chip' + (S.introSnd !== false ? ' on' : '') + '" data-act="introsnd" aria-pressed="' + (S.introSnd !== false) + '">Sonido de la intro</button>' +
+        '<button class="chip" data-act="introtest">Ver la intro</button></div>' +
+        '<p class="note" style="margin-top:10px">En iPhone, el sonido no se escucha si el teléfono está en silencio.</p></div>' +
+
       '<div class="box"><h2>Mis apps</h2><p>Toca las que tienes. Las destacamos, abrimos los títulos ahí y aparecen en tu inicio.</p>' + appsGrid() + '</div>' +
 
       (SNAP ? '' : '<div class="box"><h2>Películas y «dónde ver» en español</h2>' + (S.key ? '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Activado</span>' : '<span class="status">No activado</span>') +
@@ -1011,7 +1017,7 @@
       ? pips + '<h1>Todo lo que ves, <em>en un solo lugar.</em></h1><p>Series, películas y TV en vivo de todas tus apps. Te decimos qué hay nuevo y dónde verlo.</p>' +
         '<form id="onb1"><label class="sr" for="onbname">Tu nombre</label><div class="field"><input id="onbname" placeholder="¿Cómo te llamas?" maxlength="20" autocomplete="given-name" value="' + esc(S.profiles[0].name === 'Yo' ? '' : S.profiles[0].name) + '"></div><button class="btn acc">Continuar</button></form>'
       : pips + '<h1>¿Qué apps tienes?</h1><p>Toca las tuyas. Así sabremos dónde abrir cada título. Puedes cambiarlo cuando quieras.</p>' + appsGrid() + '<button class="btn acc" data-act="onbdone">Empezar a ver</button>';
-    openLayer('<div><img src="icons/icon.svg" width="44" height="44" alt="Kinora">' + body + '</div>', 'onb');
+    openLayer('<div>' + (window.KinoraIntro ? window.KinoraIntro.logo('ki-onb') : '<img src="icons/icon.svg" width="44" height="44" alt="Kinora">') + body + '</div>', 'onb');
     var x = $layer.querySelector('.x'); if (x) x.remove();
     var n = document.getElementById('onbname'); if (n && !('ontouchstart' in window)) n.focus();
   }
@@ -1054,7 +1060,11 @@
         var id = el.getAttribute('data-id'), i = S.apps.indexOf(id);
         if (i >= 0) S.apps.splice(i, 1); else S.apps.push(id);
         save(); el.classList.toggle('on', i < 0); el.setAttribute('aria-pressed', i < 0); break;
-      case 'onbdone': S.onb = 1; save(); pushed = false; closeLayer(); try { history.replaceState(null, '', '#inicio'); } catch (er) {} route(); break;
+      case 'onbdone': S.onb = 1; save(); pushed = false; closeLayer(); try { history.replaceState(null, '', '#inicio'); } catch (er) {} route();
+        if (window.KinoraIntro && S.intro !== false) window.KinoraIntro.play(S.introSnd !== false); break;
+      case 'intro': S.intro = S.intro === false; save(); route(); break;
+      case 'introsnd': S.introSnd = S.introSnd === false; save(); route(); break;
+      case 'introtest': if (window.KinoraIntro) window.KinoraIntro.play(S.introSnd !== false); break;
       case 'prof': S.cur = el.getAttribute('data-id'); save(); toast('Hola, ' + prof().name); route(); break;
       case 'addprof': var f = document.getElementById('profform'); f.hidden = false; document.getElementById('profname').focus(); break;
       case 'delprof':
@@ -1105,6 +1115,14 @@
   });
 
   window.addEventListener('hashchange', function () { if (!$layer.hidden && S.onb) closeLayer(); route(); });
-  route();
+  // al abrir: «¿Quién va a ver?» y luego la intro (el toque permite el sonido)
+  function launch() {
+    if (!S.onb || SNAP || S.intro === false || !window.KinoraIntro) { route(); return; }
+    window.KinoraIntro.who({ profiles: S.profiles, cur: S.cur, sound: S.introSnd !== false,
+      onPick: function (id) { S.cur = id; save(); route(); },
+      onDone: function () {},
+      onManage: function () { if (current() === 'perfil') route(); else location.hash = 'perfil'; } });
+  }
+  launch();
   try { if (!SNAP_URL && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
 })();
