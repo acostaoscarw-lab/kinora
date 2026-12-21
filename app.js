@@ -30,20 +30,25 @@
   ];
 
   // Canales gratuitos transmitidos por el propio canal o por una plataforma oficial.
+  // yt = canal oficial de YouTube: se ve su transmisión en vivo dentro de Kinora (los canales permiten insertarla).
   var CHANNELS = [
+    { n: 'Canal RCN', g: 'Nacionales', yt: 'UCSCAJJ1RJ4rfRTVW4gjYTpQ', c: '#e2001a', k: 'RCN', ep: 'rcn' },
+    { n: 'Noticias Caracol', g: 'Nacionales', yt: 'UC2Xq2PK-got3Rtz9ZJ32hLQ', c: '#0a58d0', k: 'C' },
+    { n: 'Canal 1', g: 'Nacionales', u: 'https://mdstrm.com/live-stream-playlist/5a5e1c2568b1910913db5fe2.m3u8', c: '#222', k: '1', ep: 'canal-1' },
+    { n: 'Citytv · CityNoticias', g: 'Nacionales', yt: 'UCVm8Hx9VVUskLNBbb7uhzUg', c: '#7a2b8f', k: 'City' },
     { n: 'Señal Colombia', g: 'TV pública', u: 'https://streaming.rtvc.gov.co/TV_Senal_Colombia_live/smil:live.smil/playlist.m3u8', c: '#e5007d', k: 'SC', ep: 'senal-colombia' },
     { n: 'Canal Institucional', g: 'TV pública', u: 'https://streaming.rtvc.gov.co/TV_CanalInstitucional_live/smil:live.smil/playlist.m3u8', c: '#003b7a', k: 'CI', ep: 'canal-institucional' },
-    { n: 'RCN Más', g: 'Novelas y entretenimiento', u: 'https://rcntv-rcnmas-1-us.roku.wurl.tv/3000.m3u8', c: '#0047ab', k: 'R+' },
+    { n: 'Noticias RCN', g: 'Noticias', yt: 'UCnr6pbeXJmkNQJ9PSYle7QQ', c: '#e2001a', k: 'NR' },
+    { n: 'NTN24', g: 'Noticias', yt: 'UCEJs1fTF3KszRJGxJY14VrA', c: '#c8102e', k: 'NTN' },
     { n: 'Red+ Noticias', g: 'Noticias', u: 'https://inforedvos.lcdn.claro.net.co/Content/HLS_HLS_DIR/Live/channel(REDMASHDWEB)/master.m3u8', c: '#d00', k: 'R+' },
-    { n: 'Blu Radio', g: 'Noticias', u: 'https://mdstrm.com/live-stream-playlist/58d1921a72e2b22e2905e493.m3u8', c: '#0057b8', k: 'BLU' },
-    { n: 'Radiónica', g: 'Música', u: 'https://streaming.rtvc.gov.co/TV_Radionica_live/live-750/playlist.m3u8', c: '#222', k: 'Rn' },
-    { n: 'La Kalle', g: 'Música', u: 'https://mdstrm.com/live-stream-playlist/58d191f07290fbb058025843.m3u8', c: '#e09b00', k: 'LK' }
+    { n: 'RCN Más', g: 'Novelas', u: 'https://rcntv-rcnmas-1-us.roku.wurl.tv/3000.m3u8', c: '#0047ab', k: 'R+' },
+    { n: 'Blu Radio', g: 'Radio', u: 'https://mdstrm.com/live-stream-playlist/58d1921a72e2b22e2905e493.m3u8', c: '#0057b8', k: 'BLU' },
+    { n: 'Radiónica', g: 'Radio', u: 'https://streaming.rtvc.gov.co/TV_Radionica_live/live-750/playlist.m3u8', c: '#222', k: 'Rn' },
+    { n: 'La Kalle', g: 'Radio', u: 'https://mdstrm.com/live-stream-playlist/58d191f07290fbb058025843.m3u8', c: '#e09b00', k: 'LK' }
   ];
   // Canales de la antena digital (TDT): no se transmiten por internet, pero mostramos su programación.
   var TDT = [
     { n: 'Caracol', ep: 'caracol', c: '#0a58d0', k: 'C' },
-    { n: 'RCN', ep: 'rcn', c: '#e2001a', k: 'RCN' },
-    { n: 'Canal 1', ep: 'canal-1', c: '#222', k: '1' },
     { n: 'Canal Capital', ep: 'canal-capital', c: '#7a2b8f', k: 'CC' }
   ];
   // Películas propias: cine abierto de la Blender Foundation (licencia CC BY), servido por Kinora en HLS adaptable.
@@ -119,13 +124,12 @@
     if (SNAP) return FILMS.filter(canPlay);
     var out = FILMS.slice(), seenIx = {};
     for (var k in S.ixf || {}) { var f = filmById(k); if (f) { out.push(f); seenIx[k] = 1; } }
-    for (var j in IXF) if (!seenIx[j] && IXF[j].title) out.push(IXF[j]);
     return out;
   }
 
   /* ================= Cine clásico del Internet Archive (miles de películas de dominio público) ================= */
   // Solo la colección «Feature Films» con licencia de dominio público o Creative Commons, y sin contenido para adultos.
-  var IAQ = 'collection:feature_films AND mediatype:movies AND licenseurl:(*publicdomain* OR *creativecommons*) AND year:[1900 TO 2030]' +
+  var IAQ = 'collection:feature_films AND mediatype:movies AND licenseurl:(*publicdomain* OR *creativecommons*) AND year:[1925 TO 2030] AND downloads:[15000 TO 1000000000]' +
     ' AND -subject:(sex OR sexploitation OR exploitation OR nudist OR nudie OR erotic OR erotica OR adult OR burlesque OR stripping OR stripper OR nudity OR porn OR "sex hygiene" OR fetish OR "concentration camp" OR "concentration camps" OR atrocities OR holocaust)' +
     ' AND -title:(sex OR nudist OR nude OR nudie OR strip OR erotic OR porno OR porn OR "child bride")';
   var IA_BLOCK = /porn|sex|nud(e|i|ist)|erot|strip|burlesque|child bride|exploit|concentration camp|holocaust|atrocit|birth of a nation|fetish|bondage|episodes|festival|collection|compilation|public domain movies|trailers?\b|\.avi$/i;
@@ -267,6 +271,7 @@
     d.searches = d.searches || [];
     d.m3u = d.m3u || [];
     d.key = d.key || '';
+    if (d.chv !== 2) { d.lastCh = null; d.chv = 2; } // la lista de canales cambió de orden
     return d;
   }
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -524,6 +529,15 @@
       return providers;
     });
   }
+  // apps gratuitas con catálogo en TMDB (Pluto TV, ViX, Tubi…), aunque el usuario no las haya marcado
+  function freeProviders() {
+    var out = [], seen = {};
+    (providers || []).forEach(function (p) {
+      var a = appFor(p.provider_name);
+      if (a && a.free && a.id !== 'youtube' && !seen[a.id]) { seen[a.id] = 1; out.push({ p: p, a: a }); }
+    });
+    return out.slice(0, 3);
+  }
   // proveedores TMDB que corresponden a las apps que el usuario tiene
   function myProviders() {
     var out = [], seen = {};
@@ -594,9 +608,9 @@
 
   /* ---------- Inicio ---------- */
   VIEWS.inicio = function () {
-    var shows = [], ixHome = [];
-    var p = Promise.all([S.key ? homeTmdb() : homeTvm(), loadEpg(), freshShows().catch(function () { return []; }), SNAP ? [] : iaSearch({ rows: 40 }).catch(function () { return []; })])
-      .then(function (r) { shows = r[2] || []; ixHome = r[3] || []; return r[0]; });
+    var shows = [];
+    var p = Promise.all([S.key ? homeTmdb() : homeTvm(), loadEpg(), freshShows().catch(function () { return []; })])
+      .then(function (r) { shows = r[2] || []; return r[0]; });
     return p.then(function (o) {
       var feat = filmItem(FILMS[0]); feat.ov = FILMS[0].tag + ' ' + FILMS[0].ov;
       var html = heroHTML([feat].concat(o.hero || []).slice(0, 6));
@@ -611,9 +625,9 @@
         (last ? liveTile(S.lastCh, true) : '') + CHANNELS.map(function (c, i) { return i === S.lastCh ? '' : liveTile(i); }).join('') + '</div></section>';
       html += row('Películas Kinora', filmsOf('kin').map(filmItem));
       html += row('Cortos animados', filmsOf('bs').map(filmItem), { card: { wide: true } });
-      html += row('Clásicos', filmsOf('ia').map(filmItem));
-      if (ixHome.length) html += row('Más cine clásico', ixHome.slice(0, 24).map(filmItem), { more: '#clasicos' });
+      if (!S.key && !SNAP) html += '<section class="row"><a class="cta-card" href="#perfil"><b>Activa las películas de estreno</b><span>Netflix, Disney+, HBO Max, Prime y gratis en Pluto TV, ViX y Tubi: qué ver y dónde. Gratis, 2 minutos.</span></a></section>';
       html += o.rows;
+      html += row('Clásicos', filmsOf('ia').map(filmItem), { more: '#clasicos' });
       html += becauseRow();
       var l = myList();
       if (l.length) html += row('Mi lista', l.map(fixOld), { more: '#mi-lista' });
@@ -690,10 +704,12 @@
     return loadProviders().then(function () {
       var mine = myProviders().slice(0, 6);
       var jobs = [tmdb('/trending/all/day'), discover('movie', { with_watch_monetization_types: 'free|ads' }), tmdb('/movie/popular', { region: S.region }), tmdb('/tv/popular'), freshShows().catch(function () { return []; })];
+      var freeP = freeProviders();
       mine.forEach(function (m) {
         jobs.push(Promise.all([discover('movie', { with_watch_providers: m.p.provider_id }, m.p.provider_name), discover('tv', { with_watch_providers: m.p.provider_id }, m.p.provider_name)]).then(function (r) { return mix(r[0], r[1]); }));
       });
-      return Promise.all(jobs).then(function (r) {
+      var fj = Promise.all(freeP.map(function (m) { return Promise.all([discover('movie', { with_watch_providers: m.p.provider_id, with_watch_monetization_types: 'free|ads', 'primary_release_date.gte': '2005-01-01' }, m.p.provider_name), discover('tv', { with_watch_providers: m.p.provider_id, with_watch_monetization_types: 'free|ads' }, m.p.provider_name)]).then(function (x) { return mix(x[0], x[1]); }).catch(function () { return []; }); }));
+      return Promise.all([Promise.all(jobs), fj]).then(function (rr) { var r = rr[0], fr = rr[1];
         var trend = (r[0].results || []).filter(function (x) { return x.media_type !== 'person' && x.backdrop_path; }).map(function (x) { return fromTmdb(x); });
         var hero = trend.slice(0, 5);
         return Promise.all(hero.map(function (h) { return bestProvider(h).catch(function () { return null; }); })).then(function (best) {
@@ -703,7 +719,8 @@
           for (var gi = 0; gi < 5; gi++) mine.forEach(function (m, i) { var x = (r[5 + i] || [])[gi]; if (x) inMine.push(x); });
           rows = row('En tus apps', inMine) + rows;
           rows += row('Estrenos', (r[4] || []).filter(function (x) { return x.today; }).slice(0, 20));
-          rows += row('Películas gratis', r[1]);
+          freeP.forEach(function (m, i) { rows += row('Gratis en ' + m.a.n, fr[i] || []); });
+          if (!freeP.length) rows += row('Películas gratis', r[1]);
           rows += row('Películas populares', (r[2].results || []).map(function (x) { return fromTmdb(x, 'movie'); }), { more: '#peliculas' });
           rows += row('Series populares', (r[3].results || []).map(function (x) { return fromTmdb(x, 'tv'); }), { more: '#series' });
           return { hero: hero, rows: rows };
@@ -883,7 +900,7 @@
       var asked = lastQ, fq = fold(lastQ);
       var own = playable().filter(function (f) { return fold(f.title + ' ' + (f.orig || '') + ' ' + f.dir + ' ' + f.g.join(' ') + ' pelicula').indexOf(fq) >= 0; }).map(filmItem);
       job = job.then(function (r) { r.items = own.concat(r.items); return r; }, function (e) { if (own.length) return { items: own, people: [] }; throw e; });
-      var iaJob = SNAP || lastQ.length < 3 ? Promise.resolve([]) : iaSearch({ q: lastQ, rows: 30 }).catch(function () { return []; });
+      var iaJob = SNAP || lastQ.length < 3 ? Promise.resolve([]) : iaSearch({ q: lastQ, rows: 16 }).catch(function () { return []; });
       job = job.catch(function (e) { return iaJob.then(function (l) { if (l.length) return { items: [], people: [] }; throw e; }); });
       job.then(function (r) {
         if (asked !== lastQ) return;
@@ -891,9 +908,9 @@
         var ia = '<div id="iares"></div>';
         iaJob.then(function (l) {
           l = l.filter(function (f) { return !known[f.id]; });
-          var box = document.getElementById('iares'); if (!box || asked !== lastQ || !l.length) return;
+          var box = document.getElementById('iares'); if (!box || asked !== lastQ || !l.length || r.items.length >= 8) return;
           if (!r.items.length) { out.innerHTML = '<div id="iares"></div>'; box = document.getElementById('iares'); }
-          box.innerHTML = row('Cine clásico completo', l.map(filmItem));
+          box.innerHTML = row('Clásicos completos', l.slice(0, 12).map(filmItem));
         });
         out.innerHTML = r.items.length ? '<div class="grid" style="padding-top:14px">' + r.items.map(function (x) { return card(x); }).join('') + '</div>' + ia + row('De las personas que buscaste', r.people)
           : ia + empty('search', 'Sin resultados', 'No encontramos «' + esc(asked) + '». Revisa cómo se escribe o prueba con el título original.');
@@ -961,8 +978,10 @@
           return '<button class="ch" data-act="play" data-i="' + i + '" id="ch' + i + '"><span class="lg" style="background:' + esc(c.c) + '">' + esc(c.k || initials(c.n)) + '</span><span class="grow"><b>' + esc(c.n) + '</b><small>' + esc(nowLine(c.ep, c.g)) + '</small></span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>';
         }).join('') + '</div>' +
         (EPG ? '<section class="guide"><h3>Guía de TV</h3>' + CHANNELS.map(function (c, i) { return c.ep ? guideRow(c, i) : ''; }).join('') + TDT.map(function (c) { return guideRow(c, null); }).join('') +
-          '<p class="note">«Antena»: Caracol, RCN, Canal 1 y Canal Capital se ven gratis en HD por la antena digital (TDT) de tus TVs Samsung y LG. Conecta una antena UHF y en el TV ve a Fuente → TV → Búsqueda automática de canales.</p></section>'
+          '<p class="note">«Antena»: la programación completa de Caracol y Canal Capital (y también RCN y Canal 1) se ve gratis en HD por la antena digital (TDT) de tus TVs Samsung y LG. Conecta una antena UHF y en el TV ve a Fuente → TV → Búsqueda automática de canales.</p></section>'
           : '<div class="info"><h3>Caracol, RCN y Canal 1 gratis en HD</h3><p>Se ven por la antena digital (TDT) en tus TVs Samsung y LG: conecta una antena UHF y en el TV ve a Fuente → TV → Búsqueda automática de canales.</p></div>') +
+        '<section class="row" style="padding:0"><div class="rh" style="padding:0"><h2>Más canales gratis</h2></div><p class="note" style="margin:0 0 10px">Cientos de canales con anuncios: películas, series, novelas, noticias y deportes. Se abren en su app oficial.</p><div class="tiles" style="padding:0">' +
+          ['pluto', 'vix', 'tubi', 'rtvcplay'].map(function (id) { return appTile(appById(id)); }).join('') + '</div></section>' +
         '<div class="info"><h3>¿Tienes otra lista de canales?</h3><p>Agrega listas M3U oficiales en <a href="#perfil" style="color:var(--acc2)">Perfil</a>.</p></div></div></div>';
     });
   };
@@ -989,6 +1008,12 @@
     st.innerHTML = '<div class="scr" id="scr"><video id="vid" playsinline controls autoplay></video></div><div class="nowbar"><span class="grow"><b><span class="livepill">EN VIVO</span> ' + esc(c.n) + '</b><small>' + esc(nowNext(c)) + '</small></span>' +
       '<button class="btn round sm" data-act="chstep" data-d="-1" aria-label="Canal anterior">' + ic('prev') + '</button><button class="btn round sm" data-act="chstep" data-d="1" aria-label="Canal siguiente">' + ic('next') + '</button><button class="btn round sm" data-act="fs" aria-label="Pantalla completa">' + ic('full') + '</button></div>';
     var v = document.getElementById('vid');
+    if (c.yt && !SNAP) { // transmisión oficial del canal en YouTube
+      document.getElementById('scr').innerHTML = '<iframe class="ytlive" src="https://www.youtube.com/embed/live_stream?channel=' + encodeURIComponent(c.yt) + '&autoplay=1&playsinline=1&rel=0&modestbranding=1" title="' + esc(c.n) + ' en vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+      st.insertAdjacentHTML('beforeend', '<p class="ythint">Transmisión oficial de ' + esc(c.n) + ' en YouTube, solo para Colombia. Si dice «no disponible», no está transmitiendo ahora. <a href="https://www.youtube.com/channel/' + esc(c.yt) + '/live" target="_blank" rel="noopener">Abrir en YouTube</a></p>');
+      if (window.innerWidth < 900) window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (SNAP) {
       document.getElementById('scr').innerHTML = '<div style="aspect-ratio:16/9"></div><div class="ov2"><div>' + ic('tv') + '<h3>' + esc(c.n) + ' en vivo</h3><p>En esta vista previa el canal se abre en tu navegador. En la versión instalada se ve aquí mismo.</p><a class="btn acc" href="' + esc(c.u) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver ' + esc(c.n) + '</a></div></div>';
       if (window.innerWidth < 900) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1414,7 +1439,7 @@
       case 'play': play(+el.getAttribute('data-i')); break;
       case 'chstep': chStep(+el.getAttribute('data-d')); break;
       case 'fs':
-        var v = document.getElementById('vid');
+        var v = document.getElementById('vid') || document.querySelector('.ytlive');
         if (v) { if (v.requestFullscreen) v.requestFullscreen().catch(function () {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }
         break;
       case 'app':

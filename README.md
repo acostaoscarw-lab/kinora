@@ -11,7 +11,7 @@ Funciona en PC, iPhone, Android, Samsung, LG, Android TV y Chromecast con Google
 - **Películas / Series**: por género, con el filtro «Solo mis servicios».
 - **Detalle**: sinopsis, reparto, tráiler, y **dónde ver** en tu país (marca «Lo tienes» en tus servicios y abre la app).
 - **Gratis**: títulos con anuncios o gratuitos (Pluto TV, ViX, Tubi, RTVC Play, Plex, YouTube).
-- **En vivo**: Señal Colombia, Canal Institucional, RCN Más, Red+ Noticias, Blu Radio, Radiónica y La Kalle, más las listas M3U oficiales que agregues.
+- **En vivo**: Canal RCN (señal 24 horas), Noticias Caracol, Citytv/CityNoticias, Noticias RCN y NTN24 con su transmisión oficial de YouTube; Canal 1, Señal Colombia, Canal Institucional, Red+ Noticias, RCN Más, Blu Radio, Radiónica y La Kalle con su señal oficial; accesos a Pluto TV, ViX, Tubi y RTVC Play; y las listas M3U oficiales que agregues. Las señales nacionales solo se ven desde Colombia.
 - **Perfiles** para la familia, cada uno con su lista.
 - **Para ti**: recomendaciones por perfil (y «Porque viste…») según lo que cada quien ve y guarda; se calculan en el dispositivo.
 - **Guía de TV**: qué están pasando ahora y qué sigue en los canales en vivo y en los de antena.

@@ -542,3 +542,11 @@ button.gch:focus-visible,button.gch.kf{outline:2px solid #fff;outline-offset:-2p
 .gbar{max-width:none}
 .morewrap{display:flex;justify-content:center;padding:18px 0 8px}
 h3 .lang{font:500 11px Inter,sans-serif;color:var(--dim);text-transform:none;letter-spacing:0;margin-left:6px}
+/* Canales oficiales de YouTube y llamado a activar películas */
+.ytlive{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
+.ythint{margin:8px 0 0;padding:0 14px;font-size:12.5px;color:var(--dim)}
+.ythint a{color:var(--mute)}
+.cta-card{display:block;margin:0 var(--gut);padding:16px 18px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.cta-card b{display:block;font-size:16px;margin-bottom:4px}
+.cta-card span{color:var(--mute);font-size:13.5px}
+.cta-card:focus-visible,.cta-card.kf{outline:2px solid #fff;outline-offset:2px}
