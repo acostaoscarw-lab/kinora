@@ -1,0 +1,30 @@
+# Guía de TV de Kinora: cada 6 horas descarga la programación y la publica en la rama «epg».
+# Esa rama guarda un solo archivo y se reemplaza en cada corrida, así que no ocupa espacio que crezca.
+name: Guía de TV
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: epg
+jobs:
+  epg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/epg.mjs
+      - name: Publicar en la rama epg
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir out && mv epg.json out/ && cd out
+          git init -q -b epg
+          git add epg.json
+          git -c user.name="Kinora" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Guía de TV"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" epg

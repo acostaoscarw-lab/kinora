@@ -15,6 +15,7 @@
     full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     unfull: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
     next: '<path d="M5 5l10 7-10 7z" fill="currentColor"/><path d="M19 5v14"/>',
+    people: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2A4.6 4.6 0 0 1 21 18.6"/>',
     replay: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 3v4.5h4.5"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SVG[n] + '</svg>'; }
@@ -48,7 +49,9 @@
       '<div class="kp-tap"></div>' +
       '<div class="kp-rip l"><span>' + ic('rew') + '<b></b></span></div><div class="kp-rip r"><span>' + ic('fwd') + '<b></b></span></div>' +
       '<div class="kp-spin" aria-hidden="true"></div>' +
-      '<div class="kp-top"><button class="kp-b" data-k="close" aria-label="Volver">' + ic('back') + '</button><div class="kp-ttl"><b>' + esc(film.title) + '</b><small>' + esc(film.sub || '') + '</small></div></div>' +
+      '<div class="kp-top"><button class="kp-b" data-k="close" aria-label="Volver">' + ic('back') + '</button><div class="kp-ttl"><b>' + esc(film.title) + '</b><small>' + esc(film.sub || '') + '</small></div>' +
+        (opts.party ? '<button class="kp-b kp-party" data-k="party" aria-label="Ver juntos">' + ic('people') + '<span class="kp-pl2">Ver juntos</span><i class="kp-pc" hidden></i></button>' : '') + '</div>' +
+      '<div class="kp-note" hidden aria-live="polite"></div>' +
       '<div class="kp-mid"><button class="kp-b kp-sm" data-k="rew" aria-label="Retroceder 10 segundos">' + ic('rew') + '</button><button class="kp-b kp-big" data-k="play" aria-label="Reproducir">' + ic('play') + '</button><button class="kp-b kp-sm" data-k="fwd" aria-label="Adelantar 10 segundos">' + ic('fwd') + '</button></div>' +
       '<div class="kp-bot">' +
         '<div class="kp-bar" tabindex="0" role="slider" aria-label="Posición" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="kp-trk"><i class="kp-buf"></i><i class="kp-pl"></i><i class="kp-kn"></i></div>' +
@@ -110,6 +113,7 @@
     mediaSession(st);
     showUI();
     setTimeout(function () { var b = root.querySelector('.kp-bar'); if (b && !touch) b.focus({ preventScroll: true }); }, 50);
+    if (opts.onOpen) setTimeout(function () { if (P === st) opts.onOpen(api(st)); }, 0);
     return st;
   }
 
@@ -347,6 +351,7 @@
       else if (k === 'replay') { r.querySelector('.kp-err').hidden = true; seek(0); v.play(); }
       else if (k === 'retry') { var f = st.film, o = st.opts; o.start = v.currentTime || o.start; close(true); open(f, o); }
       else if (k === 'close') close();
+      else if (k === 'party' && st.opts.party) st.opts.party(api(st));
     });
     function savePref() { var p = prefs(); p.vol = v.volume; p.muted = v.muted; savePrefs(p); }
     r.querySelector('.kp-vol input').addEventListener('input', function (e) { v.volume = +e.target.value; v.muted = v.volume === 0; savePref(); showUI(); });
@@ -434,10 +439,30 @@
     window.addEventListener('keydown', st.key, true);
   }
 
+  // lo que ven los módulos externos (Ver juntos)
+  function api(st) {
+    return {
+      v: st.v, root: st.root,
+      note: function (txt) {
+        if (P !== st) return;
+        var n = st.root.querySelector('.kp-note'); n.textContent = txt; n.hidden = false;
+        clearTimeout(st.noteT); st.noteT = setTimeout(function () { n.hidden = true; }, 3500);
+      },
+      people: function (list) {
+        if (P !== st) return;
+        var b = st.root.querySelector('.kp-party'); if (!b) return;
+        var c = b.querySelector('.kp-pc'); c.hidden = list.length < 1; c.textContent = list.length;
+        b.classList.toggle('on', list.length > 0);
+        b.setAttribute('aria-label', list.length > 1 ? 'Viendo juntos: ' + list.join(', ') : 'Ver juntos');
+        b.querySelector('.kp-pl2').textContent = list.length > 1 ? list.length + ' viendo' : 'Ver juntos';
+      }
+    };
+  }
   function close(silent) {
     var st = P; if (!st) return;
     P = null;
-    clearInterval(st.cdT); clearTimeout(st.hideT);
+    clearInterval(st.cdT); clearTimeout(st.hideT); clearTimeout(st.noteT);
+    if (st.opts.onBeforeClose) try { st.opts.onBeforeClose(); } catch (e) {}
     window.removeEventListener('keydown', st.key, true);
     var t = st.v.currentTime, d = st.v.duration;
     if (st.opts.onTime && d) st.opts.onTime(t, d);
@@ -452,5 +477,5 @@
     if (!silent && st.opts.onClose) st.opts.onClose(t, d);
   }
 
-  window.KinoraPlayer = { open: open, close: close, isOpen: function () { return !!P; } };
+  window.KinoraPlayer = { open: open, close: close, isOpen: function () { return !!P; }, api: function () { return P ? api(P) : null; } };
 })();

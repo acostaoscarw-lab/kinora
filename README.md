@@ -4,7 +4,7 @@ Tu centro de películas, series y TV en vivo, al estilo Apple TV: un solo lugar 
 
 Funciona en PC, iPhone, Android, Samsung, LG, Android TV y Chromecast con Google TV. Es una web app: no hay que compilar nada.
 
-## Qué incluye (versión 1)
+## Qué incluye
 
 - **Bienvenida** en 2 pasos: tu nombre y tus apps.
 - **Inicio**: carrusel destacado con «Ver en Netflix» directo, tendencias, una fila por cada servicio que pagas, «Mis apps» (accesos a Netflix, Disney+, HBO Max, Paramount+, YouTube, Spotify, Win Sports…), películas gratis y populares.
@@ -13,6 +13,9 @@ Funciona en PC, iPhone, Android, Samsung, LG, Android TV y Chromecast con Google
 - **Gratis**: títulos con anuncios o gratuitos (Pluto TV, ViX, Tubi, RTVC Play, Plex, YouTube).
 - **En vivo**: Señal Colombia, Canal Institucional, RCN Más, Red+ Noticias, Blu Radio, Radiónica y La Kalle, más las listas M3U oficiales que agregues.
 - **Perfiles** para la familia, cada uno con su lista.
+- **Para ti**: recomendaciones por perfil (y «Porque viste…») según lo que cada quien ve y guarda; se calculan en el dispositivo.
+- **Guía de TV**: qué están pasando ahora y qué sigue en los canales en vivo y en los de antena.
+- **Sincronización y Ver juntos** con la nube gratuita de la familia (ver abajo).
 - **Control remoto**: se navega con las flechas y el botón Atrás del TV.
 - **Compartir con mi familia**: copia la configuración y pégala en otro dispositivo.
 
@@ -59,15 +62,29 @@ En `media/<película>/` solo hay pósters, miniaturas y subtítulos (unos KB): l
 
 - Kinora **no reproduce** el contenido de Netflix, Disney+, HBO Max, etc.: te dice dónde está y abre la app oficial. Ninguna plataforma permite reproducir su catálogo fuera de su app.
 - Los canales nacionales (Caracol, RCN, Canal 1) se ven gratis por **antena TDT** desde la entrada de TV de tus Samsung y LG; una página web no puede leer esa señal.
-- Perfiles, listas y ajustes se guardan en cada dispositivo. Sincronizarlos entre todos requiere una cuenta en la nube (siguiente versión).
+- Sin conectar la nube, perfiles y listas se guardan en cada dispositivo (ver «Sincronizar dispositivos»).
 - Algunos canales en vivo pueden estar fuera del aire o bloqueados fuera de Colombia.
+
+## Sincronizar dispositivos y «Ver juntos» (Supabase, gratis)
+
+Perfiles, Mi lista, «Seguir viendo», apps y clave de TMDB se comparten entre todos los dispositivos, y el reproductor tiene el botón **Ver juntos** (una sala sincronizada que se comparte con un enlace).
+
+1. Crea una cuenta en [supabase.com](https://supabase.com) y un proyecto nuevo (región São Paulo).
+2. En **SQL Editor** pega y corre [`supabase/setup.sql`](supabase/setup.sql) (también está en Kinora → Perfil).
+3. En **Project Settings → API** copia la *Project URL* y la clave *anon* o *publishable* y pégalas en Kinora → Perfil → «Sincroniza tus dispositivos».
+4. Toca **Agregar otro dispositivo** y abre ese enlace en cada celular o TV de la familia.
+
+Cómo funciona: los datos de la familia viven en una sola fila, cuyo id es un código aleatorio de 32 caracteres que solo viaja en el enlace de invitación. La tabla no se puede leer directamente (RLS sin políticas); solo dos funciones (`kinora_get`, `kinora_put`) con ese código. «Ver juntos» usa Supabase Realtime (Broadcast y Presence) sin guardar nada. La clave *anon/publishable* es pública por diseño. Los proyectos gratuitos se pausan tras 7 días sin uso; se reactivan desde el panel de Supabase.
+
+## Guía de TV
+
+`.github/workflows/epg.yml` corre cada 6 horas, ejecuta `tools/epg.mjs` (programación de mi.tv para Señal Colombia, Canal Institucional, Caracol, RCN, Canal 1 y Canal Capital) y publica `epg.json` en la rama `epg`, que se reemplaza en cada corrida para no ocupar espacio. La app la lee desde `raw.githubusercontent.com`. GitHub pausa las tareas programadas de un repositorio sin actividad en 60 días: se reactivan en la pestaña Actions.
 
 ## Siguientes pasos posibles
 
-1. Sincronización de perfiles y listas entre dispositivos (Supabase o Firebase, plan gratuito).
-2. App nativa para Android TV / Google TV y Samsung (Tizen) / LG (webOS) para la tienda de cada TV.
-3. Botón «Enviar al TV» (Google Cast) desde el celular.
-4. Guía de programación (EPG) para los canales en vivo.
+1. App nativa para Android TV / Google TV y Samsung (Tizen) / LG (webOS) para la tienda de cada TV.
+2. Botón «Enviar al TV» (Google Cast) desde el celular.
+3. Perfil infantil con contenido solo para todo público.
 
 ---
 Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB. Datos de disponibilidad: JustWatch.
