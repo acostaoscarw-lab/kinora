@@ -167,6 +167,7 @@
     put: function (cfg, data) { return rpc(cfg, 'kinora_put', { fam: cfg.f, body: data }); },
     test: function (cfg) { return rpc(cfg, 'kinora_get', { fam: 'prueba-de-conexion-kinora' }); },
     rnd: rnd, pack: pack, unpack: unpack, validUrl: validUrl,
-    together: together
+    together: together,
+    channel: Channel
   };
 })();

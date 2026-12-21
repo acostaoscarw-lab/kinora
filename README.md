@@ -13,6 +13,8 @@ Funciona en PC, iPhone, Android, Samsung, LG, Android TV y Chromecast con Google
 - **Gratis**: títulos con anuncios o gratuitos (Pluto TV, ViX, Tubi, RTVC Play, Plex, YouTube).
 - **En vivo**: Canal RCN (señal 24 horas), Noticias Caracol, Citytv/CityNoticias, Noticias RCN y NTN24 con su transmisión oficial de YouTube; Canal 1, Señal Colombia, Canal Institucional, Red+ Noticias, RCN Más, Blu Radio, Radiónica y La Kalle con su señal oficial; accesos a Pluto TV, ViX, Tubi y RTVC Play; y las listas M3U oficiales que agregues. Las señales nacionales solo se ven desde Colombia.
 - **Perfiles** para la familia, cada uno con su lista.
+- **¿Qué vemos hoy?**: respondes qué te provoca, cuánto tiempo tienes y con quién, y Kinora propone 3 opciones de tus apps (o de Kinora). Con la nube, la familia vota desde sus celulares con un enlace.
+- **Series que sigues**: botón «Seguir» en cada serie; el inicio y Mi lista muestran el próximo capítulo y cuándo sale, con aviso al abrir y «Avisos en mi calendario» (.ics con alarma a la hora del estreno). Datos de TVmaze.
 - **Para ti**: recomendaciones por perfil (y «Porque viste…») según lo que cada quien ve y guarda; se calculan en el dispositivo.
 - **Guía de TV**: qué están pasando ahora y qué sigue en los canales en vivo y en los de antena.
 - **Sincronización y Ver juntos** con la nube gratuita de la familia (ver abajo).

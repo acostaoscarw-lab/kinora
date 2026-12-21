@@ -237,7 +237,12 @@
     full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
     signal: '<path d="M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16" r="1.5" fill="currentColor"/>',
-    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>'
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    belloff: '<path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l2 2H8"/><path d="M10 20a2 2 0 0 0 4 0M3 3l18 18"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+    vote: '<path d="M4 13h3l2-3v10H4zM9 10l3-6a2 2 0 0 1 3 1.7V9h4.5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 18.3 20H9"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + '</svg>'; }
 
@@ -286,6 +291,7 @@
     SYNC_PARTS.forEach(function (k) { o[k] = JSON.stringify(S[k]); });
     S.profiles.forEach(function (p) { o['p:' + p.id] = JSON.stringify(p); });
     for (var pid in S.lists) o['l:' + pid] = JSON.stringify(S.lists[pid]);
+    for (var fid in S.follow || {}) o['f:' + fid] = JSON.stringify(S.follow[fid]);
     return o;
   }
   var lastParts = parts();
@@ -297,7 +303,7 @@
     lastParts = cur;
     if (S.sync) S.sync.dirty = 1;
   }
-  function payload() { return { v: 1, profiles: S.profiles, lists: S.lists, prog: S.prog || {}, apps: S.apps, region: S.region, key: S.key, m3u: S.m3u, ixf: S.ixf || {}, ts: S.ts || {}, gone: S.gone || {} }; }
+  function payload() { return { v: 1, profiles: S.profiles, lists: S.lists, prog: S.prog || {}, apps: S.apps, region: S.region, key: S.key, m3u: S.m3u, ixf: S.ixf || {}, follow: S.follow || {}, ts: S.ts || {}, gone: S.gone || {} }; }
   function mergeRemote(R) { // devuelve { changed: cambió algo aquí, ahead: este dispositivo tiene algo que la nube no }
     var res = { changed: false, ahead: false };
     if (!R || !R.v) { res.ahead = true; return res; }
@@ -320,6 +326,9 @@
     if (profs.length) S.profiles = profs;
     for (k in R.lists || {}) { if (!S.lists[k] || newer('l:' + k)) { S.lists[k] = R.lists[k]; ts['l:' + k] = rts['l:' + k] || 0; } else if (older('l:' + k)) res.ahead = true; }
     for (k in S.lists) if (!(R.lists || {})[k]) res.ahead = true;
+    S.follow = S.follow || {};
+    for (k in R.follow || {}) { if (!S.follow[k] || newer('f:' + k)) { S.follow[k] = R.follow[k]; ts['f:' + k] = rts['f:' + k] || 0; } else if (older('f:' + k)) res.ahead = true; }
+    for (k in S.follow) if (!(R.follow || {})[k]) res.ahead = true;
     S.prog = S.prog || {};
     var rp = R.prog || {};
     for (k in rp) { var lp = S.prog[k] = S.prog[k] || {}; for (var f in rp[k]) if (!lp[f] || rp[k][f].at > lp[f].at) lp[f] = rp[k][f]; }
@@ -329,6 +338,7 @@
     for (k in S.ixf) if (!(R.ixf || {})[k]) res.ahead = true;
     var alive = {}; S.profiles.forEach(function (p) { alive[p.id] = 1; });
     for (k in S.lists) if (!alive[k]) delete S.lists[k];
+    for (k in S.follow) if (!alive[k]) delete S.follow[k];
     if (!alive[S.cur]) S.cur = S.profiles[0].id;
     lastParts = parts();
     res.changed = JSON.stringify(payload()) !== before;
@@ -608,16 +618,18 @@
 
   /* ---------- Inicio ---------- */
   VIEWS.inicio = function () {
-    var shows = [];
-    var p = Promise.all([S.key ? homeTmdb() : homeTvm(), loadEpg(), freshShows().catch(function () { return []; })])
-      .then(function (r) { shows = r[2] || []; return r[0]; });
+    var shows = [], follows = [];
+    var p = Promise.all([S.key ? homeTmdb() : homeTvm(), loadEpg(), freshShows().catch(function () { return []; }), SNAP ? [] : followAll().catch(function () { return []; })])
+      .then(function (r) { shows = r[2] || []; follows = r[3] || []; newToday(follows); return r[0]; });
     return p.then(function (o) {
       var feat = filmItem(FILMS[0]); feat.ov = FILMS[0].tag + ' ' + FILMS[0].ov;
       var html = heroHTML([feat].concat(o.hero || []).slice(0, 6));
       var apps = APPS.filter(function (a) { return owns(a.id); });
       var recent = myRecent().map(fixOld);
       var last = S.lastCh != null && CHANNELS[S.lastCh];
+      if (!SNAP) html += '<section class="row"><button class="tonight" data-act="tonight">' + ic('spark') + '<span class="grow"><b>¿Qué vemos hoy?</b><small>Tres respuestas, tres opciones de tus apps. También para votar en familia.</small></span>' + ic('next') + '</button></section>';
       html += continueRow();
+      html += followRow(follows);
       var mine = forYou(shows);
       if (mine.length >= 4) html += row(prof().name && prof().name !== 'Yo' ? 'Para ti, ' + prof().name : 'Para ti', mine);
       if (apps.length) html += '<section class="row"><div class="rh"><h2>Mis apps</h2><a href="#perfil">Editar</a></div><div class="tiles">' + apps.map(appTile).join('') + '</div></section>';
@@ -937,11 +949,23 @@
   /* ---------- Mi lista ---------- */
   VIEWS['mi-lista'] = function () {
     var l = myList().map(fixOld), r = myRecent().map(fixOld);
-    return '<div class="head"><h1>Mi lista</h1><p>De ' + esc(prof().name) + ' · ' + l.length + (l.length === 1 ? ' título' : ' títulos') + '</p></div>' +
+    return (SNAP ? Promise.resolve([]) : followAll().catch(function () { return []; })).then(function (fl) { return '<div class="head"><h1>Mi lista</h1><p>De ' + esc(prof().name) + ' · ' + l.length + (l.length === 1 ? ' título' : ' títulos') + '</p></div>' + followSection(fl) +
       (l.length ? '<div class="grid" style="padding-top:14px">' + l.map(function (x) { return card(x); }).join('') + '</div>'
         : empty('bookmark', 'Tu lista está vacía', 'Guarda lo que quieras ver después con el botón «Mi lista» de cada título.', '<a class="btn acc" href="#explorar">Explorar títulos</a>')) +
-      row('Vistos recientemente', r);
+      row('Vistos recientemente', r); });
   };
+  function followSection(fl) {
+    if (SNAP) return '';
+    var head = '<section class="row"><div class="rh"><h2>Series que sigues</h2>' + (fl.length ? '<a href="#" data-act="ics">' + 'Avisos en mi calendario</a>' : '') + '</div>';
+    if (!fl.length) return head + '<p class="note pad">Toca <b>Seguir</b> en cualquier serie y aquí verás cuándo sale cada capítulo nuevo y en qué app.</p></section>';
+    return head + '<div class="eplist">' + fl.map(function (o, i) {
+      var a = appFor(o.it.plat), ep = o.ep;
+      return '<div class="epi' + (o.k === 'new' ? ' new' : '') + '"><button class="epp" data-s="tvm" data-id="' + esc(o.it.id) + '" data-t="tv" aria-label="' + esc(o.it.title) + '">' + (o.it.poster ? '<img alt="" loading="lazy" src="' + esc(o.it.poster) + '">' : '') + '</button>' +
+        '<div class="grow"><b>' + esc(o.it.title) + '</b><small class="when">' + esc(o.label) + '</small>' + (ep && ep.name && !/^Episode \d+$/.test(ep.name) ? '<small>' + esc(ep.name) + '</small>' : '') + '</div>' +
+        (a && o.k === 'new' ? '<a class="btn sm acc" href="' + esc(openUrl(a, o.it.title)) + '" target="_blank" rel="noopener">Ver en ' + esc(a.n) + '</a>' : a ? '<small class="plt">' + esc(a.n) + '</small>' : '') +
+        '<button class="btn round sm ghost" data-act="unfollow" data-i="' + myFollow().map(function (x) { return String(x.id); }).indexOf(String(o.f.id)) + '" aria-label="Dejar de seguir ' + esc(o.it.title) + '">' + ic('x') + '</button></div>';
+    }).join('') + '</div><p class="note pad" style="margin-top:10px">«Avisos en mi calendario» agrega los capítulos de los próximos 60 días a tu calendario, con aviso a la hora del estreno.</p></section>';
+  }
   VIEWS['mi-lista'].skel = false;
 
   /* ================= TV en vivo ================= */
@@ -1046,6 +1070,261 @@
   }
   window.KinoraChannel = function (d) { if (current() === 'en-vivo' && $layer.hidden) { chStep(d); return true; } return false; };
 
+  /* ================= ¿Qué vemos hoy? (3 propuestas y votación en familia) ================= */
+  // [clave, nombre, géneros TMDB {m: películas, t: series}, géneros de Kinora/TVmaze]
+  var MOODS = [
+    ['reir', 'Reír', { m: '35', t: '35' }, ['comedia']],
+    ['accion', 'Acción', { m: '28|12', t: '10759' }, ['accion', 'aventura']],
+    ['miedo', 'Suspenso o miedo', { m: '27|53|9648', t: '9648|80' }, ['terror', 'suspenso', 'misterio', 'crimen']],
+    ['atrape', 'Algo que me atrape', { m: '18|80|53', t: '18|80' }, ['drama', 'crimen', 'suspenso']],
+    ['amor', 'Romance y novelas', { m: '10749', t: '10766' }, ['romance']],
+    ['familia', 'Para toda la familia', { m: '10751|16', t: '10751|10762|16' }, ['familiar', 'animacion']],
+    ['sorpresa', 'Sorpréndeme', {}, []]
+  ];
+  var TIMES = [['rato', 'Un rato', 'menos de 1 hora'], ['peli', 'Una película', '1 a 2 horas'], ['maraton', 'Una serie', 'para engancharme']];
+  var WHO = [['solo', 'Solo'], ['pareja', 'En pareja'], ['ninos', 'Con niños'], ['amigos', 'Con amigos']];
+  var qv = { mood: '', time: 'peli', who: 'solo', seen: {}, res: null };
+  function moodOf(k) { for (var i = 0; i < MOODS.length; i++) if (MOODS[i][0] === k) return MOODS[i]; return MOODS[MOODS.length - 1]; }
+  function openTonight() {
+    qv.res = null;
+    openLayer('<div class="qv" id="qv">' + qvForm() + '</div>');
+    setTimeout(function () { var b = $layer.querySelector('.qv .chip'); if (b && !('ontouchstart' in window)) b.focus(); }, 30);
+  }
+  function qvChips(list, key) {
+    return '<div class="chips qvc">' + list.map(function (x) { return '<button class="chip' + (qv[key] === x[0] ? ' on' : '') + '" data-act="qvset" data-k="' + key + '" data-v="' + x[0] + '" aria-pressed="' + (qv[key] === x[0]) + '">' + esc(x[1]) + (x[2] && typeof x[2] === 'string' ? '<small>' + esc(x[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>';
+  }
+  function qvForm() {
+    return '<div class="qvhead">' + ic('spark') + '<h1>¿Qué vemos hoy?</h1><p>Tres respuestas y te damos tres opciones de tus apps.</p></div>' +
+      '<h3>¿Qué te provoca?</h3>' + qvChips(MOODS, 'mood') +
+      '<h3>¿Cuánto tiempo tienes?</h3>' + qvChips(TIMES, 'time') +
+      '<h3>¿Con quién?</h3>' + qvChips(WHO, 'who') +
+      '<div class="qvgo"><button class="btn main" data-act="qvgo"' + (qv.mood ? '' : ' disabled') + '>' + ic('spark') + 'Ver propuestas</button></div>' +
+      '<div id="qvres"></div>';
+  }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function qvPick(pool, n) { // prefiere lo bien calificado, con algo de azar
+    var fresh = pool.filter(function (x) { return !qv.seen[x.s + x.id]; });
+    if (fresh.length < n) { qv.seen = {}; fresh = pool; }
+    var top = fresh.slice(0, 14);
+    var out = shuffle(top).slice(0, n);
+    out.forEach(function (x) { qv.seen[x.s + x.id] = 1; });
+    return out;
+  }
+  function qvTmdb() {
+    var m = moodOf(qv.mood), t = qv.time === 'peli' ? 'movie' : 'tv';
+    var p = { 'vote_average.gte': 6.5, 'vote_count.gte': t === 'movie' ? 250 : 120, page: 1 + Math.floor(Math.random() * 3), with_watch_monetization_types: 'flatrate|free|ads' };
+    if (m[2][t === 'movie' ? 'm' : 't']) p.with_genres = m[2][t === 'movie' ? 'm' : 't'];
+    if (qv.time === 'rato') p['with_runtime.lte'] = 45;
+    if (qv.time === 'maraton') { p['vote_count.gte'] = 400; p.sort_by = 'vote_count.desc'; }
+    if (t === 'movie') p['with_runtime.lte'] = 140;
+    if (qv.who === 'ninos') { if (t === 'movie') { p.certification_country = 'US'; p['certification.lte'] = 'PG'; } p.without_genres = t === 'movie' ? '27|53|80|10749' : '80|9648|10768'; if (!p.with_genres) p.with_genres = t === 'movie' ? '10751|16' : '10751|10762|16'; }
+    if (qv.who === 'pareja' && qv.mood === 'sorpresa') p.with_genres = t === 'movie' ? '10749|35' : '35|18';
+    return loadProviders().then(function () {
+      var provs = myProviders().concat(freeProviders()).map(function (x) { return x.p.provider_id; });
+      if (provs.length) p.with_watch_providers = provs.join('|');
+      return discover(t, p);
+    }).then(function (l) {
+      if (l.length < 3 && p.with_watch_providers) { delete p.with_watch_providers; p.page = 1; return discover(t, p); }
+      return l;
+    }).then(function (l) {
+      var pick = qvPick(l.filter(function (x) { return x.poster; }), 3);
+      return Promise.all(pick.map(function (x) { return bestProvider(x).then(function (b) { if (b) x.plat = b.provider_name; return x; }, function () { return x; }); }));
+    });
+  }
+  function qvLocal() { // sin clave de TMDB: películas de Kinora y series de esta semana
+    var m = moodOf(qv.mood), want = m[3], kids = qv.who === 'ninos';
+    function okG(gs) { gs = gs.map(canon); if (kids && gs.some(function (g) { return /terror|suspenso|crimen/.test(g); })) return false; return !want.length || gs.some(function (g) { return want.indexOf(g) >= 0; }); }
+    return freshShows().catch(function () { return []; }).then(function (shows) {
+      var films = playable().filter(function (f) { return okG(f.g) && (qv.time !== 'rato' || f.dur < 3600) && (!kids || f.age === 'TP' || f.age === '+7'); }).map(function (f) { var it = filmItem(f); it.g = f.g; return it; });
+      var tv = shows.filter(function (x) { return okG(x.genres || []) && /English|Spanish/.test(x.lang || 'English') && appFor(x.plat); })
+        .sort(function (a, b) { return (b.w || 0) - (a.w || 0) + (appFor(b.plat) && owns(appFor(b.plat).id) ? 30 : 0) - (appFor(a.plat) && owns(appFor(a.plat).id) ? 30 : 0); });
+      var pool = qv.time === 'peli' ? films.concat(tv) : tv.concat(films);
+      if (pool.length < 3) pool = pool.concat(playable().map(filmItem));
+      return qvPick(pool, 3);
+    });
+  }
+  function qvGo(el) {
+    var box = document.getElementById('qvres'); if (!box) return;
+    box.innerHTML = '<div class="qvload">' + new Array(4).join('<div class="sk qvsk"></div>') + '</div>';
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    (S.key ? qvTmdb() : qvLocal()).then(function (l) {
+      qv.res = l;
+      if (!document.getElementById('qvres')) return;
+      if (!l.length) { box.innerHTML = empty('search', 'No encontramos opciones', 'Prueba con otro ánimo o con «Sorpréndeme».'); return; }
+      box.innerHTML = '<h3>Para hoy</h3><div class="qvlist">' + l.map(qvCard).join('') + '</div>' +
+        '<div class="acts qvacts"><button class="btn" data-act="qvgo">' + ic('spark') + 'Otras 3</button><button class="btn acc" data-act="votestart">' + ic('vote') + 'Votar en familia</button></div>' +
+        (S.key ? '' : '<p class="note">Con la clave gratuita de TMDB (en Perfil) las propuestas incluyen películas y series de Netflix, Disney+, HBO Max, Prime y más.</p>');
+    }, function (e) { if (document.getElementById('qvres')) box.innerHTML = errBox(e); });
+  }
+  function qvGoto(it) { // [url o null, texto del botón]
+    if (it.s === 'kin') return [null, 'Reproducir'];
+    var a = appFor(it.plat);
+    if (a) return [openUrl(a, it.title), 'Ver en ' + a.n];
+    return [jw(it.title), 'Dónde verla'];
+  }
+  function qvCard(it) {
+    var g = qvGoto(it), a = appFor(it.plat);
+    var meta = [it.t === 'tv' ? 'Serie' : 'Película', it.y].concat((it.g || []).slice(0, 1)).filter(Boolean).join(' · ');
+    var btn = g[0] ? '<a class="btn main sm" href="' + esc(g[0]) + '" target="_blank" rel="noopener">' + ic('play') + esc(g[1]) + '</a>' : '<button class="btn main sm" data-act="playfilm" data-id="' + esc(it.id) + '">' + ic('play') + 'Reproducir</button>';
+    return '<div class="qvcard"><button class="qvp" data-s="' + it.s + '" data-id="' + esc(it.id) + '" data-t="' + it.t + '" aria-label="Detalles de ' + esc(it.title) + '"><img alt="" src="' + esc(it.poster) + '"></button>' +
+      '<div class="grow"><b>' + esc(it.title) + '</b><small>' + esc(meta) + (it.r ? ' · ★ ' + (+it.r).toFixed(1) : '') + '</small>' + (a ? '<small class="in">' + (owns(a.id) ? 'En tu ' : 'Gratis en ') + esc(a.n) + '</small>' : '') +
+      '<p>' + esc(String(it.ov || '').slice(0, 140)) + (String(it.ov || '').length > 140 ? '…' : '') + '</p>' + btn + '</div></div>';
+  }
+
+  /* ---------- Votación en familia: cada quien vota desde su celular ---------- */
+  var vote = null;
+  function voteOpt(it) { var g = qvGoto(it); return { t: it.title, p: it.poster, m: [it.t === 'tv' ? 'Serie' : 'Película', it.y].filter(Boolean).join(' · '), s: it.s, id: it.id, tt: it.t, g: g[0], gn: g[1] }; }
+  function voteStart() {
+    var C = window.KinoraCloud, cfg = cloudCfg();
+    if (!C || !cfg) { toast('Para votar desde varios celulares, conecta la nube gratis en Perfil'); return; }
+    if (!qv.res || !qv.res.length) return;
+    var code = C.rnd(8);
+    vote = { host: true, code: code, opts: qv.res.map(voteOpt), votes: {}, me: C.rnd(8), people: [], win: null };
+    voteJoin(cfg);
+    var link = location.origin + location.pathname + '#votar=' + C.pack({ u: cfg.u, k: cfg.k, c: code, o: vote.opts, w: prof().name });
+    shareLink(link, prof().name + ' pregunta: ¿qué vemos hoy? Vota en Kinora', toast);
+    openLayer('<div class="qv" id="vote"></div>'); voteDraw();
+  }
+  function voteJoin(cfg) {
+    var C = window.KinoraCloud, v = vote;
+    v.ch = C.channel(cfg, 'kinora-vote-' + v.code, v.me, { name: voteName() }, {
+      joined: function () { if (!v.host) v.ch.send({ k: 'hello', from: v.me }); },
+      msg: function (m) {
+        if (vote !== v || m.from === v.me) return;
+        if (m.k === 'hello' && v.host) v.ch.send({ k: 'state', votes: v.votes, win: v.win, from: v.me });
+        else if (m.k === 'vote') { v.votes[m.from] = { i: m.i, n: m.who }; if (v.host) v.ch.send({ k: 'state', votes: v.votes, win: v.win, from: v.me }); voteDraw(); }
+        else if (m.k === 'state') { for (var x in m.votes) v.votes[x] = m.votes[x]; if (m.win != null) v.win = m.win; voteDraw(); }
+      },
+      people: function (l) { if (vote === v) { v.people = l; voteDraw(); } },
+      error: function () { toast('No se pudo conectar la votación'); }
+    });
+  }
+  function voteName() { var n = prof().name; return n && n !== 'Yo' ? n : (S.voteName || 'Alguien'); }
+  function voteCast(i) {
+    var v = vote; if (!v || v.win != null) return;
+    if (!v.host && prof().name === 'Yo' && !S.voteName) { var n = (document.getElementById('vname') || {}).value; if (!n || !n.trim()) { toast('Escribe tu nombre para votar'); return; } S.voteName = n.trim().slice(0, 20); persist(); }
+    v.votes[v.me] = { i: i, n: voteName() };
+    v.ch.send({ k: 'vote', i: i, who: voteName(), from: v.me });
+    voteDraw();
+  }
+  function voteClose() {
+    var v = vote; if (!v) return;
+    var c = v.opts.map(function () { return 0; });
+    for (var k in v.votes) c[v.votes[k].i]++;
+    var best = 0; c.forEach(function (n, i) { if (n > c[best]) best = i; });
+    v.win = best; v.ch.send({ k: 'state', votes: v.votes, win: best, from: v.me }); voteDraw();
+  }
+  function voteDraw() {
+    var box = document.getElementById('vote'), v = vote; if (!box || !v) return;
+    var c = v.opts.map(function () { return []; }), mine = v.votes[v.me], total = 0;
+    for (var k in v.votes) { c[v.votes[k].i].push(v.votes[k].n); total++; }
+    if (v.win != null) {
+      var w = v.opts[v.win];
+      box.innerHTML = '<div class="qvhead">' + ic('spark') + '<h1>¡Hoy vemos esta!</h1><p>' + total + (total === 1 ? ' voto' : ' votos') + '</p></div>' +
+        '<div class="vwin"><img alt="" src="' + esc(w.p) + '"><b>' + esc(w.t) + '</b><small>' + esc(w.m) + '</small>' +
+        (w.g ? '<a class="btn main" href="' + esc(w.g) + '" target="_blank" rel="noopener">' + ic('play') + esc(w.gn) + '</a>' : '<button class="btn main" data-act="playfilm" data-id="' + esc(w.id) + '">' + ic('play') + 'Reproducir</button>') + '</div>';
+      return;
+    }
+    var who = v.people.length ? v.people.join(', ') : 'Esperando a tu familia…';
+    box.innerHTML = '<div class="qvhead">' + ic('vote') + '<h1>¿Qué vemos hoy?</h1><p>' + (v.host ? 'Envía el enlace y que cada quien vote desde su celular.' : 'Toca la que quieras ver.') + '</p><small class="vppl">En la votación: ' + esc(who) + '</small></div>' +
+      (!v.host && prof().name === 'Yo' && !S.voteName ? '<div class="field" style="margin:0 0 14px"><input id="vname" placeholder="Tu nombre" maxlength="20" autocomplete="off"></div>' : '') +
+      '<div class="vlist">' + v.opts.map(function (o, i) {
+        var n = c[i].length, pct = total ? Math.round(n / total * 100) : 0;
+        return '<button class="vopt' + (mine && mine.i === i ? ' on' : '') + '" data-act="vote" data-i="' + i + '"><img alt="" src="' + esc(o.p) + '"><span class="grow"><b>' + esc(o.t) + '</b><small>' + esc(o.m) + '</small>' +
+          '<span class="vbar"><i style="width:' + pct + '%"></i></span><small class="vwho">' + (n ? n + (n === 1 ? ' voto: ' : ' votos: ') + esc(c[i].join(', ')) : 'Sin votos') + '</small></span>' + (mine && mine.i === i ? ic('check') : '') + '</button>';
+      }).join('') + '</div>' +
+      '<div class="acts qvacts">' + (v.host ? '<button class="btn" data-act="voteshare">Enviar el enlace otra vez</button><button class="btn acc" data-act="voteclose"' + (total ? '' : ' disabled') + '>Cerrar y ver el resultado</button>' : '') + '</div>';
+  }
+  function voteEnd() { if (vote) { try { vote.ch.close(); } catch (e) {} vote = null; } }
+
+  /* ================= Series que sigues: próximos capítulos y avisos ================= */
+  function myFollow() { S.follow = S.follow || {}; return S.follow[S.cur] || (S.follow[S.cur] = []); }
+  function followIdx(it) { var l = myFollow(); for (var i = 0; i < l.length; i++) if (it.s === 'tvm' ? String(l[i].id) === String(it.id) : String(l[i].tm) === String(it.id)) return i; return -1; }
+  function tvmIdOf(it) { // id de TVmaze (de ahí salen las fechas de los capítulos)
+    if (it.s === 'tvm') return Promise.resolve(it.id);
+    return tmdb('/tv/' + it.id + '/external_ids', { language: '' }).then(function (x) {
+      var q = x.imdb_id ? 'imdb=' + x.imdb_id : x.tvdb_id ? 'thetvdb=' + x.tvdb_id : '';
+      if (!q) throw new Error('nomap');
+      return tvm('/lookup/shows?' + q).then(function (d) { return d.id; });
+    });
+  }
+  function toggleFollow(it, btn) {
+    var i = followIdx(it);
+    if (i >= 0) { myFollow().splice(i, 1); save(); paintFollow(btn, false); toast('Ya no sigues «' + it.title + '»'); return; }
+    if (btn) btn.disabled = true;
+    tvmIdOf(it).then(function (tid) {
+      myFollow().unshift({ id: tid, tm: it.s === 'tmdb' ? it.id : null, title: it.title, poster: it.poster, plat: it.plat });
+      save(); paintFollow(btn, true); toast('Te avisamos de los capítulos nuevos de «' + it.title + '»');
+    }, function () { toast('No encontramos el calendario de esta serie'); }).then(function () { if (btn) btn.disabled = false; });
+  }
+  function paintFollow(btn, on) {
+    if (!btn) return;
+    btn.innerHTML = ic(on ? 'bell' : 'bell') + '<span>' + (on ? 'Siguiendo' : 'Seguir') + '</span>';
+    btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
+  }
+  function epWhen(ep) { return ep.airstamp ? new Date(ep.airstamp) : new Date(ep.airdate + 'T20:00:00'); }
+  function dstr(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function epCode(ep) { return ep.number ? 'T' + ep.season + ' E' + ep.number : 'Especial'; }
+  function followInfo(f) { // { it, k, label, at } de una serie seguida
+    return tvm('/shows/' + f.id + '?embed[]=nextepisode&embed[]=previousepisode').then(function (d) {
+      var e = d._embedded || {}, n = e.nextepisode, pv = e.previousepisode, now = Date.now();
+      var it = fromTvm(d); if (d.image) it.poster = d.image.medium;
+      if (!it.plat) it.plat = f.plat || '';
+      var o = { it: it, f: f, at: 9e15 };
+      if (pv && now - epWhen(pv) < 7 * 864e5 && now >= epWhen(pv)) { o.k = 'new'; o.at = -epWhen(pv); o.ep = pv; o.label = 'Nuevo ' + fmtDay(dstr(epWhen(pv))) + ' · ' + epCode(pv); }
+      else if (n) { o.k = 'next'; o.at = +epWhen(n); o.ep = n; o.label = cap(fmtDay(dstr(epWhen(n)))) + ' · ' + epCode(n); }
+      else if (d.status === 'Ended') { o.k = 'end'; o.at = 8e15; o.label = 'Serie terminada'; }
+      else { o.k = 'wait'; o.at = 7e15; o.label = 'Sin fecha del próximo capítulo'; }
+      return o;
+    }, function () { return null; });
+  }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function followAll() {
+    return Promise.all(myFollow().slice(0, 30).map(followInfo)).then(function (l) {
+      l = l.filter(Boolean);
+      l.sort(function (a, b) { return a.at - b.at; });
+      return l;
+    });
+  }
+  function followRow(list, title) {
+    if (!list.length) return '';
+    return row(title || 'Tus series', list.map(function (o) { return o.it; }), { more: '#mi-lista', opts: function (it, i) { return { sub: list[i].label, badge: list[i].k === 'new' ? 'Nuevo' : '' }; } });
+  }
+  function newToday(list) { // aviso al abrir: una vez al día por perfil
+    var today = dstr(new Date()), key = S.cur + today, fresh = list.filter(function (o) { return o.k === 'new' && o.ep && dstr(epWhen(o.ep)) === today; });
+    if (!fresh.length || S.lastAlert === key) return;
+    S.lastAlert = key; persist();
+    setTimeout(function () { toast('Hoy sale capítulo nuevo de ' + fresh.map(function (o) { return '«' + o.it.title + '»'; }).slice(0, 2).join(' y ')); }, 1200);
+  }
+  function icsEscape(t) { return String(t).replace(/[\\;,]/g, function (c) { return '\\' + c; }).replace(/\n/g, ' '); }
+  function icsDate(d) { return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); }
+  function calendarFile() { // .ics con los capítulos de los próximos 60 días y aviso a la hora de estreno
+    var l = myFollow(); if (!l.length) { toast('Primero sigue alguna serie'); return; }
+    toast('Preparando tu calendario…');
+    var from = Date.now() - 864e5, to = Date.now() + 60 * 864e5;
+    Promise.all(l.slice(0, 30).map(function (f) { return tvm('/shows/' + f.id + '/episodes').then(function (eps) { return { f: f, eps: eps }; }, function () { return { f: f, eps: [] }; }); })).then(function (all) {
+      var ev = [], stamp = icsDate(new Date());
+      all.forEach(function (x) {
+        var a = appFor(x.f.plat);
+        x.eps.forEach(function (ep) {
+          if (!ep.airdate) return;
+          var w = +epWhen(ep); if (w < from || w > to) return;
+          var title = x.f.title + ' · ' + epCode(ep) + (ep.name && !/^Episode \d+$/.test(ep.name) ? ' · ' + ep.name : '');
+          var when = ep.airstamp ? 'DTSTART:' + icsDate(new Date(ep.airstamp)) + '\r\nDURATION:PT' + (ep.runtime || 45) + 'M' : 'DTSTART;VALUE=DATE:' + ep.airdate.replace(/-/g, '') + '\r\nDURATION:P1D';
+          ev.push('BEGIN:VEVENT\r\nUID:kinora-' + x.f.id + '-' + ep.id + '@kinora\r\nDTSTAMP:' + stamp + '\r\n' + when + '\r\nSUMMARY:' + icsEscape(title) +
+            '\r\nDESCRIPTION:' + icsEscape('Capítulo nuevo' + (a ? ' en ' + a.n : '') + '. Ábrelo desde Kinora.') +
+            '\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:' + icsEscape('Nuevo capítulo de ' + x.f.title) + '\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT');
+        });
+      });
+      if (!ev.length) { toast('Tus series no tienen capítulos con fecha en los próximos 60 días'); return; }
+      var ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Kinora//ES\r\nCALSCALE:GREGORIAN\r\nX-WR-CALNAME:Kinora · Mis series\r\n' + ev.join('\r\n') + '\r\nEND:VCALENDAR\r\n';
+      var url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), a = document.createElement('a');
+      a.href = url; a.download = 'kinora-mis-series.ics'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      toast(ev.length + ' capítulos listos: ábrelo y toca «Agregar todo»');
+    });
+  }
+
   /* ================= Detalle ================= */
   function openLayer(html, cls) {
     var was = !$layer.hidden;
@@ -1057,6 +1336,7 @@
   var pushed = false;
   function back() { if (pushed) { pushed = false; history.back(); } else closeLayer(); }
   function closeLayer() {
+    voteEnd();
     $layer.hidden = true; $layer.innerHTML = ''; document.body.style.overflow = '';
     var f = document.querySelector('.kf'); if (f) f.focus({ preventScroll: true });
   }
@@ -1099,8 +1379,8 @@
     var main = a ? '<a class="btn main" href="' + esc(openUrl(a, it.title)) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver en ' + esc(a.n) + '</a>'
       : best && best.link ? '<a class="btn main" href="' + esc(best.link) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver en ' + esc(best.name) + '</a>'
       : '<a class="btn main" href="' + esc(jw(it.title)) + '" target="_blank" rel="noopener">' + ic('search') + 'Buscar dónde ver</a>';
-    var has = inList(it) >= 0;
-    return '<div class="cta">' + main + (it.trailer ? '<button class="btn" data-act="trailer" data-k="' + esc(it.trailer) + '">' + ic('film') + '<span>Tráiler</span></button>' : '') +
+    var has = inList(it) >= 0, fol = it.t === 'tv' && !SNAP ? followIdx(it) >= 0 : null;
+    return '<div class="cta">' + main + (fol != null ? '<button class="btn follow' + (fol ? ' on' : '') + '" data-act="follow" aria-pressed="' + fol + '">' + ic('bell') + '<span>' + (fol ? 'Siguiendo' : 'Seguir') + '</span></button>' : '') + (it.trailer ? '<button class="btn" data-act="trailer" data-k="' + esc(it.trailer) + '">' + ic('film') + '<span>Tráiler</span></button>' : '') +
       '<button class="btn round" data-act="toggle" aria-label="' + (has ? 'Quitar de Mi lista' : 'Guardar en Mi lista') + '">' + ic(has ? 'check' : 'plus') + '</button>' +
       (navigator.share && !SNAP ? '<button class="btn round" data-act="share" aria-label="Compartir">' + ic('share') + '</button>' : '') + '</div>';
   }
@@ -1421,6 +1701,16 @@
         if (h) h.outerHTML = '<div style="background:#000"><iframe style="width:100%;aspect-ratio:16/9;border:0;display:block" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(el.getAttribute('data-k')) + '?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Tráiler"></iframe></div>';
         var db = $layer.querySelector('.dbody'); if (db) db.style.marginTop = '20px';
         $layer.scrollTop = 0; break;
+      case 'tonight': openTonight(); break;
+      case 'qvset': qv[el.getAttribute('data-k')] = el.getAttribute('data-v'); var qb = document.getElementById('qv'); if (qb) { var keep = document.getElementById('qvres').innerHTML; qb.innerHTML = qvForm(); document.getElementById('qvres').innerHTML = keep; var nb = qb.querySelector('[data-act=qvset][data-k="' + el.getAttribute('data-k') + '"][data-v="' + el.getAttribute('data-v') + '"]'); if (nb) nb.focus({ preventScroll: true }); } break;
+      case 'qvgo': qvGo(el); break;
+      case 'votestart': voteStart(); break;
+      case 'vote': voteCast(+el.getAttribute('data-i')); break;
+      case 'voteclose': voteClose(); break;
+      case 'voteshare': if (vote) shareLink(location.origin + location.pathname + '#votar=' + window.KinoraCloud.pack({ u: cloudCfg().u, k: cloudCfg().k, c: vote.code, o: vote.opts, w: prof().name }), '¿Qué vemos hoy? Vota en Kinora', toast); break;
+      case 'follow': if (cur) toggleFollow(cur, el); break;
+      case 'ics': calendarFile(); break;
+      case 'unfollow': var ui = +el.getAttribute('data-i'); myFollow().splice(ui, 1); save(); route(); break;
       case 'toggle': if (cur) { var on = toggleList(cur); el.innerHTML = ic(on ? 'check' : 'plus'); el.setAttribute('aria-label', on ? 'Quitar de Mi lista' : 'Guardar en Mi lista'); } break;
       case 'share': if (cur && navigator.share) navigator.share({ title: cur.title, text: '¿Vemos «' + cur.title + '»?', url: jw(cur.title) }).catch(function () {}); break;
       case 'ext': ex.t = el.getAttribute('data-t'); ex.g = ''; route(); break;
@@ -1517,10 +1807,20 @@
 
   function handleLink() { // devuelve true si el enlace era una invitación
     var h = location.hash, C = window.KinoraCloud, d;
-    if (!C || !/^#(unir|juntos)=/.test(h)) return false;
+    if (!C || !/^#(unir|juntos|votar)=/.test(h)) return false;
     try { d = C.unpack(h.slice(h.indexOf('=') + 1)); } catch (e) { toast('Ese enlace no es válido'); return false; }
     try { history.replaceState(null, '', location.pathname + '#inicio'); } catch (e) {}
     if (!d || !C.validUrl(d.u) || !d.k) { toast('Ese enlace no es válido'); return false; }
+    if (h.indexOf('#votar=') === 0) {
+      if (!d.c || !d.o) return false;
+      if (!S.sync || S.sync.u !== d.u) { S.cloud = { u: d.u, k: d.k }; }
+      S.onb = 1; persist(); route();
+      setTimeout(function () {
+        vote = { host: false, code: d.c, opts: d.o, votes: {}, me: C.rnd(8), people: [], win: null };
+        openLayer('<div class="qv" id="vote"></div>'); voteJoin({ u: d.u, k: d.k }); voteDraw();
+      }, 60);
+      return true;
+    }
     if (h.indexOf('#unir=') === 0) {
       if (!d.f) return false;
       // al unirse, lo de la familia manda sobre lo que había en este dispositivo
