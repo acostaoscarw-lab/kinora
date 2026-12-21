@@ -392,16 +392,14 @@
       var last = S.lastCh != null && CHANNELS[S.lastCh];
       html += continueRow();
       if (apps.length) html += '<section class="row"><div class="rh"><h2>Mis apps</h2><a href="#perfil">Editar</a></div><div class="tiles">' + apps.map(appTile).join('') + '</div></section>';
-      html += '<section class="row"><div class="rh"><h2>En vivo ahora</h2><a href="#en-vivo">Ver canales</a></div><div class="tiles">' +
+      html += '<section class="row"><div class="rh"><h2>En vivo</h2><a href="#en-vivo">Ver todo</a></div><div class="tiles">' +
         (last ? liveTile(S.lastCh, true) : '') + CHANNELS.map(function (c, i) { return i === S.lastCh ? '' : liveTile(i); }).join('') + '</div></section>';
-      html += row('Películas completas en Kinora', filmsOf('kin').map(filmItem), { note: 'Gratis · sin anuncios', card: { badge: 'Kinora' } });
-      html += row('Cortos animados de Blender Studio', filmsOf('bs').map(filmItem), { note: 'Gratis · se ven aquí', card: { wide: true } });
-      html += row('Clásicos del cine, completos', filmsOf('ia').map(filmItem), { note: 'Dominio público · gratis' });
-      if (recent.length) html += row('Seguir explorando', recent);
+      html += row('Películas Kinora', filmsOf('kin').map(filmItem));
+      html += row('Cortos animados', filmsOf('bs').map(filmItem), { card: { wide: true } });
+      html += row('Clásicos', filmsOf('ia').map(filmItem));
       html += o.rows;
       var l = myList();
       if (l.length) html += row('Mi lista', l.map(fixOld), { more: '#mi-lista' });
-      if (!S.key && !SNAP) html += unlockBanner();
       return html;
     });
   };
@@ -419,11 +417,12 @@
       var pool = SNAP ? all.filter(function (x) { return SNAP.bg[x.id]; }) : all;
       var hero = pool.filter(function (x) { var a = appFor(x.plat); return a && owns(a.id); }).slice(0, 5);
       if (hero.length < 3) hero = pool.slice(0, 5);
-      var rows = row(SNAP ? 'Estrenos de esta semana' : 'Estrenos de hoy en streaming', all.filter(function (x) { return x.today; }).slice(0, 20), { card: { badge: 'Nuevo' } });
-      var groups = {};
-      all.forEach(function (x) { var a = appFor(x.plat); if (a) (groups[a.id] = groups[a.id] || []).push(x); });
-      APPS.forEach(function (a) { if (owns(a.id) && groups[a.id] && groups[a.id].length > 1) rows += row('Nuevo en ' + a.n, groups[a.id], { icon: platBadge(a), card: { noplat: true } }); });
-      rows += row('Lo más visto esta semana', all.slice(5, 25));
+      var groups = [], mineNew = [];
+      APPS.forEach(function (a) { if (owns(a.id)) groups.push(all.filter(function (x) { var b = appFor(x.plat); return b && b.id === a.id; })); });
+      for (var gi = 0; gi < 6; gi++) groups.forEach(function (g) { if (g[gi]) mineNew.push(g[gi]); });
+      var rows = row('Nuevo en tus apps', mineNew.slice(0, 24));
+      rows += row('Estrenos', all.filter(function (x) { return x.today; }).slice(0, 20));
+      rows += row('Lo más visto', all.slice(5, 25));
       if (SNAP) rows += row('Las favoritas de todos', SNAP.popular.map(function (id) { return SNAP.byId[id]; }).filter(Boolean).map(fromSnap));
       return Promise.all(hero.map(backdrop)).then(function (bgs) {
         hero.forEach(function (h, i) { h.back = bgs[i] || (h.poster || '').replace('medium_portrait', 'original_untouched'); });
@@ -444,8 +443,10 @@
         return Promise.all(hero.map(function (h) { return bestProvider(h).catch(function () { return null; }); })).then(function (best) {
           hero.forEach(function (h, i) { if (best[i]) h.plat = best[i].provider_name; });
           var rows = row('Tendencias de hoy', trend.slice(5));
-          mine.forEach(function (m, i) { rows += row('En ' + m.a.n, r[5 + i], { icon: platBadge(m.a), card: { noplat: true } }); });
-          rows += row('Estrenos de esta semana en streaming', (r[4] || []).filter(function (x) { return x.today; }).slice(0, 20), { card: { badge: 'Nuevo' } });
+          var inMine = [];
+          for (var gi = 0; gi < 5; gi++) mine.forEach(function (m, i) { var x = (r[5 + i] || [])[gi]; if (x) inMine.push(x); });
+          rows = row('En tus apps', inMine) + rows;
+          rows += row('Estrenos', (r[4] || []).filter(function (x) { return x.today; }).slice(0, 20));
           rows += row('Películas gratis', r[1]);
           rows += row('Películas populares', (r[2].results || []).map(function (x) { return fromTmdb(x, 'movie'); }), { more: '#peliculas' });
           rows += row('Series populares', (r[3].results || []).map(function (x) { return fromTmdb(x, 'tv'); }), { more: '#series' });
@@ -524,7 +525,7 @@
         return '<div class="head"><h1>Explorar</h1><p>' + (SNAP ? 'Series nuevas y favoritas, por plataforma.' : 'Series con episodios nuevos esta semana en las plataformas de streaming.') + '</p></div>' + seg +
           '<div class="chips"><button class="chip' + (!ex.plat ? ' on' : '') + '" data-act="explat" data-p="">Todas</button>' +
           plats.map(function (a) { return '<button class="chip' + (ex.plat === a.id ? ' on' : '') + '" data-act="explat" data-p="' + a.id + '">' + esc(a.n) + (owns(a.id) ? ' ✓' : '') + '</button>'; }).join('') + '</div>' +
-          '<div class="grid">' + list.map(function (x) { return card(x); }).join('') + '</div>' + freeRow + (SNAP ? '' : unlockBanner());
+          '<div class="grid">' + list.map(function (x) { return card(x); }).join('') + '</div>' + freeRow;
       });
     }
     return Promise.all([tmdb('/genre/' + ex.t + '/list'), loadProviders()]).then(function (r) {
@@ -676,7 +677,7 @@
     if (want != null && allCh[want]) play(want);
   };
   function stageEmpty() {
-    return '<video id="vid" playsinline controls hidden></video><div class="ov2" id="ov2"><div>' + ic('tv') + '<h3>Elige un canal</h3><p>Toca un canal de la lista para verlo aquí.</p>' +
+    return '<video id="vid" playsinline controls hidden></video><div class="ov2" id="ov2"><div>' + ic('tv') + '<h3>Elige un canal</h3>' +
       (S.lastCh != null && CHANNELS[S.lastCh] ? '<button class="btn acc" data-act="play" data-i="' + S.lastCh + '">' + ic('play') + 'Continuar con ' + esc(CHANNELS[S.lastCh].n) + '</button>' : '') + '</div></div>';
   }
   function play(i) {
