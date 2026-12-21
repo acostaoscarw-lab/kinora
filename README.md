@@ -91,6 +91,9 @@ Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB. 
 
 ### Cine libre dentro de Kinora (versión instalable)
 
+**Cine clásico del Internet Archive:** Explorar → Clásicos (y la fila «Más cine clásico» del inicio, la búsqueda y «Más clásicos» en cada ficha) carga en vivo miles de películas de la colección *Feature Films* del Internet Archive, solo con licencia de dominio público o Creative Commons y filtrando contenido para adultos. La sinopsis llega en el idioma original (casi siempre inglés). Las que alguien empieza a ver se recuerdan en su perfil para «Seguir viendo» y se sincronizan.
+
+
 Además de las películas propias, la versión instalable reproduce dentro de la app:
 
 - **Clásicos de dominio público** (25 películas) del Internet Archive (archive.org, colección Feature Films), con el reproductor Kinora.

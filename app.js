@@ -115,19 +115,104 @@
   function iaUrl(f) { return 'https://archive.org/download/' + encodeURIComponent(f.ia) + '/' + f.file.split('/').map(encodeURIComponent).join('/'); }
   function canPlay(f) { return f.col === 'kin' || !SNAP; }
   function filmsOf(col) { return FILMS.filter(function (f) { return f.col === col && canPlay(f); }); }
-  function playable() { return FILMS.filter(canPlay); }
+  function playable() { // incluye los clásicos del Archive que ya se vieron o se cargaron en esta sesión
+    if (SNAP) return FILMS.filter(canPlay);
+    var out = FILMS.slice(), seenIx = {};
+    for (var k in S.ixf || {}) { var f = filmById(k); if (f) { out.push(f); seenIx[k] = 1; } }
+    for (var j in IXF) if (!seenIx[j] && IXF[j].title) out.push(IXF[j]);
+    return out;
+  }
+
+  /* ================= Cine clásico del Internet Archive (miles de películas de dominio público) ================= */
+  // Solo la colección «Feature Films» con licencia de dominio público o Creative Commons, y sin contenido para adultos.
+  var IAQ = 'collection:feature_films AND mediatype:movies AND licenseurl:(*publicdomain* OR *creativecommons*) AND year:[1900 TO 2030]' +
+    ' AND -subject:(sex OR sexploitation OR exploitation OR nudist OR nudie OR erotic OR erotica OR adult OR burlesque OR stripping OR stripper OR nudity OR porn OR "sex hygiene" OR fetish OR "concentration camp" OR "concentration camps" OR atrocities OR holocaust)' +
+    ' AND -title:(sex OR nudist OR nude OR nudie OR strip OR erotic OR porno OR porn OR "child bride")';
+  var IA_BLOCK = /porn|sex|nud(e|i|ist)|erot|strip|burlesque|child bride|exploit|concentration camp|holocaust|atrocit|birth of a nation|fetish|bondage|episodes|festival|collection|compilation|public domain movies|trailers?\b|\.avi$/i;
+  var IAG = [ // [clave, nombre, consulta de temas]
+    ['', 'Todas'], ['comedy', 'Comedia', 'comedy'], ['drama', 'Drama', 'drama'], ['horror', 'Terror', '(horror OR monster OR vampire)'],
+    ['noir', 'Cine negro', '(noir OR "film-noir" OR "film noir" OR crime OR gangster)'], ['western', 'Western', 'western'],
+    ['scifi', 'Ciencia ficción', '("science fiction" OR sci-fi OR scifi OR space)'], ['adventure', 'Aventura', '(adventure OR action OR swashbuckler)'],
+    ['mystery', 'Misterio', '(mystery OR thriller OR suspense OR detective OR "sherlock holmes")'], ['romance', 'Romance', 'romance'],
+    ['animation', 'Animación', '(animation OR animated OR cartoon)'], ['silent', 'Cine mudo', 'silent'], ['musical', 'Musical', '(musical OR dance)'], ['war', 'Bélica', '(war OR "world war")']
+  ];
+  var IXF = {}; // películas del Archive que esta sesión ya conoce
+  var CURATED_IA = {}; FILMS.forEach(function (f) { if (f.ia) CURATED_IA[f.ia.toLowerCase()] = 1; });
+  function ixGenres(subj) {
+    var t = fold([].concat(subj || []).join(' ')), out = [];
+    IAG.forEach(function (g) { if (g[2] && new RegExp('\\b(' + g[2].replace(/[()"]/g, '').replace(/ OR /g, '|') + ')\\b').test(t) && out.length < 3) out.push(g[1]); });
+    return out.length ? out : ['Clásico'];
+  }
+  function ixTitle(t) { return String(t || '').replace(/\s*[\(\[]\s*(19|20)\d\d\s*[\)\]]\s*$/, '').replace(/\s+-\s+[^-]*\((19|20)\d\d\)$/, '').replace(/^(.*), (The|A)$/, '$2 $1').trim(); }
+  function ixFilm(doc) {
+    var id = 'ix-' + doc.identifier;
+    var f = IXF[id] || (IXF[id] = { id: id, ia: doc.identifier, col: 'ix', subs: [], age: '', dir: '', tag: '', ov: '', dur: 0 });
+    if (doc.title) { f.title = ixTitle(doc.title); f.orig = f.title; }
+    if (doc.year) f.year = +String(doc.year).slice(0, 4);
+    if (doc.subject && !f.g) f.g = ixGenres(doc.subject);
+    f.g = f.g || ['Clásico'];
+    return f;
+  }
+  function iaSearch(o) { // o = { q, g, page, rows } → lista de películas
+    var q = IAQ, g = null;
+    IAG.forEach(function (x) { if (x[0] && x[0] === o.g) g = x; });
+    if (g) q += ' AND subject:' + g[2];
+    if (o.q) { var t = o.q.replace(/["():\[\]{}\\^~*?!+\-&|\/]/g, ' ').trim(); if (t) q += ' AND (title:(' + t + ') OR subject:(' + t + ') OR creator:(' + t + '))'; }
+    var url = 'https://archive.org/advancedsearch.php?q=' + encodeURIComponent(q) + ['identifier', 'title', 'year', 'subject'].map(function (k) { return '&fl[]=' + k; }).join('') +
+      '&sort[]=' + encodeURIComponent(o.sort || 'downloads desc') + '&rows=' + (o.rows || 48) + '&page=' + (o.page || 1) + '&output=json';
+    return getJSON(url).then(function (d) {
+      var seenT = {};
+      return ((d.response || {}).docs || []).filter(function (x) {
+        if (!x.title || !x.year || CURATED_IA[String(x.identifier).toLowerCase()]) return false;
+        if (IA_BLOCK.test(x.title + ' ' + x.identifier) || IA_BLOCK.test([].concat(x.subject || []).join(' '))) return false;
+        var k = fold(ixTitle(x.title)).replace(/^(the|a|an) /, '').replace(/[^a-z0-9]/g, '');
+        if (seenT[k]) return false; seenT[k] = 1; return true;
+      }).map(ixFilm);
+    });
+  }
+  function ixLoad(f) { // trae el archivo de video y la sinopsis la primera vez que se abre
+    if (f.file && f.ov) return Promise.resolve(f);
+    return getJSON('https://archive.org/metadata/' + encodeURIComponent(f.ia)).then(function (d) {
+      var m = d.metadata || {}, best = null, rank = function (x) {
+        var n = x.name.toLowerCase(), h = +x.height || 0;
+        if (!/\.(mp4|m4v)$/.test(n)) return -1;
+        return (/h\.264|mpeg4/i.test(x.format || '') ? 2000 : 1000) + (h && h <= 720 ? h : h ? 100 : 300) - (/512kb/.test(n) ? 50 : 0);
+      };
+      (d.files || []).forEach(function (x) { var r = rank(x); if (r >= 0 && (!best || r > best.r)) best = { r: r, x: x }; });
+      if (!f.title) { f.title = f.orig = ixTitle([].concat(m.title)[0] || f.ia); }
+      if (!f.year && m.year) f.year = +String(m.year).slice(0, 4);
+      if (!f.g || f.g[0] === 'Clásico') f.g = ixGenres(m.subject);
+      f.dir = [].concat(m.creator || m.director || [])[0] || '';
+      f.ov = strip([].concat(m.description || '')[0]).slice(0, 700);
+      if (best) { f.file = best.x.name; f.dur = Math.round(+best.x.length || 0) || f.dur; }
+      if (!f.dur && m.runtime) { var p = String(m.runtime).match(/\d+/g) || []; f.dur = p.length >= 2 && /:/.test(m.runtime) ? (p.length === 3 ? +p[0] * 3600 + +p[1] * 60 + +p[2] : +p[0] * 60 + +p[1]) : +p[0] * 60 || 0; }
+      if (!f.file) { var e = new Error('noplay'); throw e; }
+      return f;
+    });
+  }
+  function keepIx(f) { // se recuerda en el perfil (y se sincroniza) para «Seguir viendo» y Mi lista
+    S.ixf = S.ixf || {};
+    if (!S.ixf[f.id]) S.ixf[f.id] = { ia: f.ia, file: f.file, title: f.title, year: f.year, dur: f.dur, g: f.g, dir: f.dir };
+  }
   function ytImg(id, q) { return 'https://i.ytimg.com/vi/' + id + '/' + q + '.jpg'; }
 
-  function filmById(id) { for (var i = 0; i < FILMS.length; i++) if (FILMS[i].id === id) return FILMS[i]; return null; }
+  function filmById(id) {
+    for (var i = 0; i < FILMS.length; i++) if (FILMS[i].id === id) return FILMS[i];
+    if (String(id).indexOf('ix-') !== 0) return null;
+    if (IXF[id]) return IXF[id];
+    var k = (S.ixf || {})[id], f = ixFilm({ identifier: id.slice(3) });
+    if (k) { f.file = k.file; f.title = f.orig = k.title; f.year = k.year; f.dur = k.dur; f.g = k.g || f.g; f.dir = k.dir || ''; }
+    return f;
+  }
   function filmItem(f) {
     var it = { s: 'kin', id: f.id, t: 'movie', title: f.title, y: String(f.year), ov: f.ov, plat: 'Kinora', col: f.col };
     if (f.col === 'bs') { it.poster = ytImg(f.yt, 'hqdefault'); it.back = ytImg(f.yt, 'maxresdefault'); it.fb = ytImg(f.yt, 'hqdefault'); }
-    else if (f.col === 'ia') { it.poster = it.back = 'https://archive.org/services/img/' + encodeURIComponent(f.ia); }
+    else if (f.col === 'ia' || f.col === 'ix') { it.poster = it.back = 'https://archive.org/services/img/' + encodeURIComponent(f.ia); }
     else { it.poster = 'media/' + f.id + '/poster.jpg'; it.back = 'media/' + f.id + '/back.jpg'; }
     return it;
   }
   function bgUrl(it) { return "url('" + esc(it.back || it.poster) + "')" + (it.fb ? ", url('" + esc(it.fb) + "')" : ''); }
-  var COLNAME = { kin: 'Kinora', bs: 'Blender Studio', ia: 'Clásico' };
+  var COLNAME = { kin: 'Kinora', bs: 'Blender Studio', ia: 'Clásico', ix: 'Clásico' };
   function fmtMin(sec) { var m = Math.round(sec / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
 
   var COLORS = ['#ff5a5f', '#3a86ff', '#2ec4b6', '#f4a100', '#8338ec', '#fb5607', '#06b98a'];
@@ -207,7 +292,7 @@
     lastParts = cur;
     if (S.sync) S.sync.dirty = 1;
   }
-  function payload() { return { v: 1, profiles: S.profiles, lists: S.lists, prog: S.prog || {}, apps: S.apps, region: S.region, key: S.key, m3u: S.m3u, ts: S.ts || {}, gone: S.gone || {} }; }
+  function payload() { return { v: 1, profiles: S.profiles, lists: S.lists, prog: S.prog || {}, apps: S.apps, region: S.region, key: S.key, m3u: S.m3u, ixf: S.ixf || {}, ts: S.ts || {}, gone: S.gone || {} }; }
   function mergeRemote(R) { // devuelve { changed: cambió algo aquí, ahead: este dispositivo tiene algo que la nube no }
     var res = { changed: false, ahead: false };
     if (!R || !R.v) { res.ahead = true; return res; }
@@ -234,6 +319,9 @@
     var rp = R.prog || {};
     for (k in rp) { var lp = S.prog[k] = S.prog[k] || {}; for (var f in rp[k]) if (!lp[f] || rp[k][f].at > lp[f].at) lp[f] = rp[k][f]; }
     for (k in S.prog) for (var g in S.prog[k]) if (!rp[k] || !rp[k][g] || rp[k][g].at < S.prog[k][g].at) res.ahead = true;
+    S.ixf = S.ixf || {};
+    for (k in R.ixf || {}) if (!S.ixf[k]) S.ixf[k] = R.ixf[k];
+    for (k in S.ixf) if (!(R.ixf || {})[k]) res.ahead = true;
     var alive = {}; S.profiles.forEach(function (p) { alive[p.id] = 1; });
     for (k in S.lists) if (!alive[k]) delete S.lists[k];
     if (!alive[S.cur]) S.cur = S.profiles[0].id;
@@ -349,8 +437,8 @@
     if (it.s === 'kin') {
       var pg = progOf(it.id), pct = pg && pg.t / pg.d < 0.95 ? Math.round(pg.t / pg.d * 100) : 0;
       var src = opt.wide ? it.back : it.poster, fb = opt.wide && it.fb ? ' data-fb="' + esc(it.fb) + '" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute(\'data-fb\')}"' : '';
-      var sub2 = opt.sub || (pct ? 'Quedan ' + fmtMin(pg.d - pg.t) : 'Película · ' + it.y);
-      return '<button class="card' + (opt.wide ? ' wide' : '') + '" data-s="kin" data-id="' + esc(it.id) + '" data-t="movie" aria-label="' + esc(it.title + ', ' + sub2) + '"><div class="ph' + (it.col === 'ia' && !opt.wide ? ' ia' : '') + '"><img loading="lazy" alt="" src="' + esc(src) + '"' + fb + '>' +
+      var sub2 = opt.sub || (pct ? 'Quedan ' + fmtMin(pg.d - pg.t) : 'Película' + (it.y && it.y !== 'undefined' ? ' · ' + it.y : ''));
+      return '<button class="card' + (opt.wide ? ' wide' : '') + '" data-s="kin" data-id="' + esc(it.id) + '" data-t="movie" aria-label="' + esc(it.title + ', ' + sub2) + '"><div class="ph' + ((it.col === 'ia' || it.col === 'ix') && !opt.wide ? ' ia' : '') + '"><img loading="lazy" alt="" src="' + esc(src) + '"' + fb + '>' +
         '<span class="play">' + ic('play') + '</span>' + (pct ? '<span class="bar"><i style="width:' + pct + '%"></i></span>' : '') + (opt.badge ? '<span class="new">' + esc(opt.badge) + '</span>' : '') +
         '</div><b>' + esc(it.title) + '</b><small>' + esc(sub2) + '</small></button>';
     }
@@ -448,7 +536,7 @@
 
   /* ================= Router ================= */
   var token = 0;
-  var ALIAS = { peliculas: 'explorar', series: 'explorar', gratis: 'explorar', ajustes: 'perfil' };
+  var ALIAS = { peliculas: 'explorar', series: 'explorar', gratis: 'explorar', clasicos: 'explorar', ajustes: 'perfil' };
   function current() { var h = (location.hash || '#inicio').slice(1) || 'inicio'; return ALIAS[h] || h; }
   function drawNav() {
     var h = current();
@@ -460,7 +548,7 @@
   function route() {
     if (!S.onb) { onboarding(); return; }
     var h = current(), raw = (location.hash || '').slice(1);
-    if (raw === 'peliculas') ex.t = 'movie'; else if (raw === 'series') ex.t = 'tv'; else if (raw === 'gratis') ex.free = true;
+    if (raw === 'clasicos') ex.t = 'ia'; else if (raw === 'peliculas') ex.t = 'movie'; else if (raw === 'series') ex.t = 'tv'; else if (raw === 'gratis') ex.free = true;
     drawNav();
     if (h !== 'en-vivo') stopLive();
     var v = VIEWS[h] || VIEWS.inicio, my = ++token;
@@ -506,8 +594,9 @@
 
   /* ---------- Inicio ---------- */
   VIEWS.inicio = function () {
-    var shows = [];
-    var p = Promise.all([S.key ? homeTmdb() : homeTvm(), loadEpg(), freshShows().catch(function () { return []; })]).then(function (r) { shows = r[2] || []; return r[0]; });
+    var shows = [], ixHome = [];
+    var p = Promise.all([S.key ? homeTmdb() : homeTvm(), loadEpg(), freshShows().catch(function () { return []; }), SNAP ? [] : iaSearch({ rows: 40 }).catch(function () { return []; })])
+      .then(function (r) { shows = r[2] || []; ixHome = r[3] || []; return r[0]; });
     return p.then(function (o) {
       var feat = filmItem(FILMS[0]); feat.ov = FILMS[0].tag + ' ' + FILMS[0].ov;
       var html = heroHTML([feat].concat(o.hero || []).slice(0, 6));
@@ -523,6 +612,7 @@
       html += row('Películas Kinora', filmsOf('kin').map(filmItem));
       html += row('Cortos animados', filmsOf('bs').map(filmItem), { card: { wide: true } });
       html += row('Clásicos', filmsOf('ia').map(filmItem));
+      if (ixHome.length) html += row('Más cine clásico', ixHome.slice(0, 24).map(filmItem), { more: '#clasicos' });
       html += o.rows;
       html += becauseRow();
       var l = myList();
@@ -677,7 +767,10 @@
   /* ---------- Explorar ---------- */
   var ex = { t: 'tv', g: '', mine: true, page: 1, plat: '', free: false };
   VIEWS.explorar = function () {
-    var seg = '<div class="seg" role="tablist"><button role="tab" data-act="ext" data-t="tv"' + (ex.t === 'tv' ? ' class="on" aria-selected="true"' : '') + '>Series</button><button role="tab" data-act="ext" data-t="movie"' + (ex.t === 'movie' ? ' class="on" aria-selected="true"' : '') + '>Películas</button></div>';
+    var seg = '<div class="seg" role="tablist"><button role="tab" data-act="ext" data-t="tv"' + (ex.t === 'tv' ? ' class="on" aria-selected="true"' : '') + '>Series</button><button role="tab" data-act="ext" data-t="movie"' + (ex.t === 'movie' ? ' class="on" aria-selected="true"' : '') + '>Películas</button><button role="tab" data-act="ext" data-t="ia"' + (ex.t === 'ia' ? ' class="on" aria-selected="true"' : '') + '>Clásicos</button></div>';
+    if (ex.t === 'ia') return '<div class="head"><h1>Explorar</h1><p>Miles de películas de dominio público, completas y gratis, desde el Internet Archive.</p></div>' + seg +
+      '<div class="chips">' + IAG.map(function (g) { return '<button class="chip' + (ex.ig === g[0] || (!ex.ig && !g[0]) ? ' on' : '') + '" data-act="exig" data-g="' + g[0] + '">' + esc(g[1]) + '</button>'; }).join('') + '</div>' +
+      '<div class="grid" id="iagrid"></div><div class="morewrap"><button class="btn" id="iamore" data-act="iamore" hidden>Ver más</button></div>';
     var free = APPS.filter(function (a) { return a.free; });
     var freeRow = '<section class="row"><div class="rh"><h2>Apps gratis y legales</h2></div><div class="tiles">' + free.map(appTile).join('') + '</div></section>';
     if (!S.key) {
@@ -703,7 +796,30 @@
       return '<div class="head"><h1>Explorar</h1></div>' + seg + (ex.t === 'movie' ? filmsGrid() + '<div class="rh" style="margin-top:26px"><h2>Más películas para ver en tus apps</h2></div>' : '') + '<div class="chips">' + chips + '</div><div class="grid" id="grid"></div><div id="more" style="height:60px"></div>' + (ex.free ? freeRow : '');
     });
   };
+  function iaPage(append) {
+    var g = document.getElementById('iagrid'), b = document.getElementById('iamore'); if (!g || ex.ibusy) return;
+    ex.ibusy = true; if (b) b.hidden = true;
+    if (!append) g.innerHTML = new Array(13).join('<div class="sk" style="aspect-ratio:2/3;border-radius:12px"></div>');
+    var want = ex.ig || '', page = ex.ipage;
+    iaSearch({ g: want, page: page }).then(function (l) {
+      ex.ibusy = false;
+      if (!document.body.contains(g) || want !== (ex.ig || '')) return;
+      if (!append) g.innerHTML = '';
+      g.insertAdjacentHTML('beforeend', l.map(function (f) { return card(filmItem(f)); }).join(''));
+      if (!g.children.length) g.innerHTML = empty('film', 'Sin películas', 'Prueba con otro género.');
+      if (b) b.hidden = l.length < 10 || page >= 40;
+    }, function (e) { ex.ibusy = false; if (!append) g.innerHTML = errBox(e); else if (b) b.hidden = false; });
+  }
   VIEWS.explorar.after = function () {
+    if (ex.t === 'ia') {
+      ex.ipage = 1; ex.ibusy = false; iaPage(false);
+      var m = document.getElementById('iamore');
+      if (m && window.IntersectionObserver && 'ontouchstart' in window) {
+        var io2 = new IntersectionObserver(function (es) { if (es[0].isIntersecting && !m.hidden && document.body.contains(m)) { ex.ipage++; iaPage(true); } }, { rootMargin: '500px' });
+        io2.observe(m);
+      }
+      return;
+    }
     if (!S.key || ex.t === 'movie' && !S.key) return;
     if (!document.getElementById('grid')) return;
     ex.page = 1; fillGrid(false);
@@ -767,10 +883,20 @@
       var asked = lastQ, fq = fold(lastQ);
       var own = playable().filter(function (f) { return fold(f.title + ' ' + (f.orig || '') + ' ' + f.dir + ' ' + f.g.join(' ') + ' pelicula').indexOf(fq) >= 0; }).map(filmItem);
       job = job.then(function (r) { r.items = own.concat(r.items); return r; }, function (e) { if (own.length) return { items: own, people: [] }; throw e; });
+      var iaJob = SNAP || lastQ.length < 3 ? Promise.resolve([]) : iaSearch({ q: lastQ, rows: 30 }).catch(function () { return []; });
+      job = job.catch(function (e) { return iaJob.then(function (l) { if (l.length) return { items: [], people: [] }; throw e; }); });
       job.then(function (r) {
         if (asked !== lastQ) return;
-        out.innerHTML = r.items.length ? '<div class="grid" style="padding-top:14px">' + r.items.map(function (x) { return card(x); }).join('') + '</div>' + row('De las personas que buscaste', r.people)
-          : empty('search', 'Sin resultados', 'No encontramos «' + esc(asked) + '». Revisa cómo se escribe o prueba con el título original.');
+        var known = {}; r.items.forEach(function (x) { known[x.id] = 1; });
+        var ia = '<div id="iares"></div>';
+        iaJob.then(function (l) {
+          l = l.filter(function (f) { return !known[f.id]; });
+          var box = document.getElementById('iares'); if (!box || asked !== lastQ || !l.length) return;
+          if (!r.items.length) { out.innerHTML = '<div id="iares"></div>'; box = document.getElementById('iares'); }
+          box.innerHTML = row('Cine clásico completo', l.map(filmItem));
+        });
+        out.innerHTML = r.items.length ? '<div class="grid" style="padding-top:14px">' + r.items.map(function (x) { return card(x); }).join('') + '</div>' + ia + row('De las personas que buscaste', r.people)
+          : ia + empty('search', 'Sin resultados', 'No encontramos «' + esc(asked) + '». Revisa cómo se escribe o prueba con el título original.');
       }).catch(function (e) { out.innerHTML = errBox(e); });
     }
     q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { go(false); }, 300); });
@@ -933,10 +1059,13 @@
   var cur = null;
   function openDetail(s, id, t) {
     openLayer('<div class="sk" style="aspect-ratio:16/8;border-radius:0"></div><div class="dbody" style="margin-top:20px"><div class="sk" style="height:44px;width:60%"></div><div class="sk" style="height:18px;width:40%;margin-top:14px"></div></div>');
-    var job = s === 'kin' ? Promise.resolve(detailFilm(id)) : s === 'tvm' ? detailTvm(id) : detailTmdb(id, t);
+    var job = s === 'kin' ? (String(id).indexOf('ix-') === 0 ? ixLoad(filmById(id)).then(function () { return detailFilm(id); }) : Promise.resolve(detailFilm(id))) : s === 'tvm' ? detailTvm(id) : detailTmdb(id, t);
     job.then(function (html) {
       if ($layer.hidden) return;
       $layer.querySelector('[role=dialog]').innerHTML = html;
+      var more = document.getElementById('ixmore');
+      if (more) { var fx = filmById(id), gk = ''; IAG.forEach(function (g) { if (g[0] && fx.g.indexOf(g[1]) >= 0 && !gk) gk = g[0]; });
+        iaSearch({ g: gk, rows: 30 }).then(function (l) { if (document.body.contains(more)) more.innerHTML = row('Más clásicos' + (gk ? ' de ' + fx.g[0].toLowerCase() : ''), l.filter(function (x) { return x.id !== id; }).slice(0, 20).map(filmItem)); }).catch(function () {}); }
       setTimeout(function () { var b = $layer.querySelector('.cta .btn'); if (b && !('ontouchstart' in window)) b.focus(); }, 30);
     }).catch(function (e) { if (!$layer.hidden) $layer.querySelector('[role=dialog]').innerHTML = '<div style="padding-top:70px">' + errBox(e) + '</div>'; });
   }
@@ -967,10 +1096,10 @@
     var f = filmById(id); if (!f) throw new Error('http404');
     var it = filmItem(f); it.g = f.g; cur = it; remember(it);
     var pg = progOf(id), res = pg && pg.t > 20 && pg.t / pg.d < 0.95;
-    var meta = ['<span class="orig">' + (f.col === 'kin' ? 'KINORA' : f.col === 'bs' ? 'BLENDER STUDIO' : 'CLÁSICO') + '</span>', f.year, (f.col === 'bs' ? '≈ ' : '') + fmtMin(f.dur), esc(f.age)].concat(f.g.slice(0, 2).map(esc));
+    var meta = ['<span class="orig">' + (f.col === 'kin' ? 'KINORA' : f.col === 'bs' ? 'BLENDER STUDIO' : 'CLÁSICO') + '</span>', f.year, f.dur ? (f.col === 'bs' ? '≈ ' : '') + fmtMin(f.dur) : '', esc(f.age)].filter(Boolean).concat(f.g.slice(0, 2).map(esc));
     var bl = f.col === 'kin' ? ['Película completa', f.subs.length ? 'Subtítulos en español' : 'Sin diálogos', 'Sin anuncios']
       : f.col === 'bs' ? ['HD', 'Se ve aquí', 'Video oficial']
-      : ['Película completa', 'Dominio público', f.g.indexOf('Cine mudo') >= 0 ? 'Cine mudo · intertítulos' : 'Audio en inglés'];
+      : ['Película completa', 'Dominio público', f.g.indexOf('Cine mudo') >= 0 ? 'Cine mudo · intertítulos' : f.col === 'ix' ? 'Audio original' : 'Audio en inglés'];
     var badges = '<div class="badges">' + bl.map(function (b) { return '<span>' + b + '</span>'; }).join('') + '</div>' +
       (res ? '<div class="resume"><small>Te quedaste en ' + fmtClock(pg.t) + ' · quedan ' + fmtMin(pg.d - pg.t) + '</small><div><i style="width:' + Math.round(pg.t / pg.d * 100) + '%"></i></div></div>' : '');
     var has = inList(it) >= 0;
@@ -978,12 +1107,13 @@
       (res ? '<button class="btn" data-act="playfilm" data-id="' + f.id + '" data-from="0">Desde el inicio</button>' : '') +
       '<button class="btn round" data-act="toggle" aria-label="' + (has ? 'Quitar de Mi lista' : 'Guardar en Mi lista') + '">' + ic(has ? 'check' : 'plus') + '</button></div>';
     return headHTML(it, it.back, meta, badges) + cta +
-      '<div class="dcols"><div><h3>Sinopsis</h3><p class="ov"><b>' + esc(f.tag) + '</b> ' + esc(f.ov) + '</p></div>' +
+      '<div class="dcols"><div><h3>Sinopsis' + (f.col === 'ix' ? ' <small class="lang">en inglés</small>' : '') + '</h3><p class="ov">' + (f.tag ? '<b>' + esc(f.tag) + '</b> ' : '') + esc(f.ov || 'Sin sinopsis.') + '</p></div>' +
       '<div><h3>Ficha</h3>' + ficha(f) + '</div></div></div>' +
-      row(f.col === 'kin' ? 'Más películas en Kinora' : f.col === 'bs' ? 'Más cortos de Blender Studio' : 'Más clásicos', filmsOf(f.col).filter(function (x) { return x.id !== f.id; }).map(filmItem), f.col === 'bs' ? { card: { wide: true } } : null);
+      (f.col === 'ix' ? '<div id="ixmore"></div>' : '') +
+      (f.col === 'ix' ? '' : row(f.col === 'kin' ? 'Más películas en Kinora' : f.col === 'bs' ? 'Más cortos de Blender Studio' : 'Más clásicos', filmsOf(f.col).filter(function (x) { return x.id !== f.id; }).map(filmItem), f.col === 'bs' ? { card: { wide: true } } : null));
   }
   function ficha(f) {
-    if (f.col === 'ia') return '<p class="ov" style="font-size:15px">' + (f.orig !== f.title ? 'Título original: ' + esc(f.orig) + '<br>' : '') + 'Dirección: ' + esc(f.dir) + '<br>Año: ' + f.year + '</p>' +
+    if (f.col === 'ia' || f.col === 'ix') return '<p class="ov" style="font-size:15px">' + (f.orig !== f.title ? 'Título original: ' + esc(f.orig) + '<br>' : '') + (f.dir ? 'Dirección: ' + esc(f.dir) + '<br>' : '') + 'Año: ' + esc(f.year || '—') + '</p>' +
       '<p class="note" style="margin-top:12px">Película de dominio público. Se reproduce desde el Internet Archive (archive.org), la biblioteca digital sin fines de lucro. Calidad de la época: imagen en definición estándar.</p>';
     if (f.col === 'bs') return '<p class="ov" style="font-size:15px">Dirección: ' + esc(f.dir) + '<br>Producción: Blender Studio</p>' +
       '<p class="note" style="margin-top:12px">© Blender Studio · blender.org, licencia Creative Commons Atribución (CC BY). Se reproduce dentro de Kinora con el video oficial del canal de Blender en YouTube; YouTube puede mostrar anuncios.</p>';
@@ -1025,10 +1155,17 @@
     stopParty();
     var pg = progOf(id);
     var start = from != null ? from : (pg && pg.t > 20 && pg.t / pg.d < 0.95 ? Math.max(0, pg.t - 3) : 0);
-    var sib = filmsOf(f.col), nf = sib[(sib.indexOf(f) + 1) % sib.length];
+    var sib = filmsOf(f.col), nf = sib[(sib.indexOf(f) + 1) % sib.length] || FILMS[0];
     var nfi = filmItem(nf), done = function () { if ($layer.hidden && current() === 'inicio') route(); else if (!$layer.hidden && cur && cur.s === 'kin') openDetailRefresh(cur.id); };
     var onTime = function (t, d) { if (!d || !isFinite(d)) return; myProg()[f.id] = { t: t, d: d, at: Date.now() }; save(); };
     if (f.col === 'bs') { playYT(f, start, onTime, done); return; }
+    if (f.col === 'ix') {
+      if (!f.file) { ixLoad(f).then(function () { playFilm(id, from, join); }, function () { toast('Esta película no se puede reproducir aquí'); }); return; }
+      var ixTime = function (t, d) { keepIx(f); onTime(t, d); };
+      window.KinoraPlayer.open({ id: f.id, title: f.title, sub: [f.year, f.g[0]].filter(Boolean).join(' · '), dur: f.dur, src: iaUrl(f), back: filmItem(f).back, subs: [], intro: null, credits: (f.dur || 0) - 90 },
+        ext({ start: start, onTime: ixTime, onClose: done }, partyOpts(f, join)));
+      return;
+    }
     if (f.col === 'ia') {
       window.KinoraPlayer.open({ id: f.id, title: f.title, sub: f.year + ' · ' + f.age + ' · ' + f.g[0], dur: f.dur, src: iaUrl(f), back: filmItem(f).back, subs: [], intro: null, credits: f.dur - 90 },
         ext({ start: start, next: { title: nf.title, back: nfi.back }, onTime: onTime, onNext: function () { playFilm(nf.id, 0); }, onClose: done }, partyOpts(f, join)));
@@ -1262,6 +1399,8 @@
       case 'toggle': if (cur) { var on = toggleList(cur); el.innerHTML = ic(on ? 'check' : 'plus'); el.setAttribute('aria-label', on ? 'Quitar de Mi lista' : 'Guardar en Mi lista'); } break;
       case 'share': if (cur && navigator.share) navigator.share({ title: cur.title, text: '¿Vemos «' + cur.title + '»?', url: jw(cur.title) }).catch(function () {}); break;
       case 'ext': ex.t = el.getAttribute('data-t'); ex.g = ''; route(); break;
+      case 'exig': ex.ig = el.getAttribute('data-g'); route(); break;
+      case 'iamore': ex.ipage++; iaPage(true); break;
       case 'exg': ex.g = el.getAttribute('data-g'); route(); break;
       case 'exmine': ex.mine = !ex.mine; ex.free = false; route(); break;
       case 'exfree': ex.free = !ex.free; route(); break;
@@ -1369,6 +1508,7 @@
     if (!S.sync || S.sync.u !== d.u) { S.cloud = { u: d.u, k: d.k }; persist(); }
     var f = filmById(d.f);
     if (!f || f.col === 'bs') { toast('Esa película no está disponible'); return false; }
+    if (f.col === 'ix' && !f.file) { route(); ixLoad(f).then(function () { playFilm(f.id, d.t || 0, { code: d.c, host: false, who: d.w }); }, function () { toast('Esa película no está disponible'); }); return true; }
     route();
     setTimeout(function () { playFilm(f.id, d.t || 0, { code: d.c, host: false, who: d.w }); }, 50);
     return true;

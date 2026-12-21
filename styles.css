@@ -540,3 +540,5 @@ button.gch:focus-visible,button.gch.kf{outline:2px solid #fff;outline-offset:-2p
 .status.err{color:#ff8a8a}
 .gch{border:0;border-bottom:1px solid var(--line);margin:0;box-shadow:none}
 .gbar{max-width:none}
+.morewrap{display:flex;justify-content:center;padding:18px 0 8px}
+h3 .lang{font:500 11px Inter,sans-serif;color:var(--dim);text-transform:none;letter-spacing:0;margin-left:6px}
