@@ -34,6 +34,9 @@
   var P = null; // reproductor abierto
 
   function open(film, opts) {
+    if (!film.src && film.hls && !window.Hls && window.KinoraLoadHls && !document.createElement('video').canPlayType('application/vnd.apple.mpegurl')) {
+      window.KinoraLoadHls().then(function () { open(film, opts); }); return;
+    }
     if (P) close(true);
     opts = opts || {};
     var pf = prefs();

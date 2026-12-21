@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 :root{
   --bg:#110c13;--bg2:#1b151f;--bg3:#271f2c;--glass:#17111bdd;--ink:#f7f1f8;--mute:#b3a6b7;--dim:#7d7083;
   --acc:#ff5a5f;--acc2:#ffc9cb;--ok:#4fdc9a;--live:#ff3b47;--line:#33283a;
@@ -678,3 +679,22 @@ h3.mt{font-size:16px;margin-bottom:10px}
 .tsel.sm.on b::after{content:" ★";color:var(--acc)}
 .ldot,.mlive::before{animation:blink 1.6s infinite}
 @keyframes blink{50%{opacity:.3}}
+/* ---------- Pulido ---------- */
+@media(max-width:899px){
+  .stage.idle{position:static;background:none}
+  .stage.idle .ov2{position:static;padding:14px var(--gut) 4px;background:none;text-align:left;place-items:start}
+  .stage.idle .ov2 h3{font:700 22px Sora,sans-serif;color:var(--ink);margin:0}
+  .stage.idle .ov2 .btn{margin-top:12px}
+}
+.setup{margin:12px 0 4px}
+.setup>summary{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:999px;background:var(--bg3);list-style:none;font-weight:700}
+.setup>summary::-webkit-details-marker{display:none}
+.setup[open]>summary{margin-bottom:12px}
+@media(max-width:899px){.livewrap .chips{padding-left:var(--gut)!important;padding-right:var(--gut)!important}}
+@media(min-width:900px){
+  .stage.idle{aspect-ratio:16/9}
+  .fhead,.mday,.myteams,.futnote{max-width:880px}
+  .match{grid-template-columns:96px 1fr}
+}
+.match{grid-template-columns:84px 1fr}
+.mstat{white-space:nowrap}

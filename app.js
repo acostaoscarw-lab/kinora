@@ -465,7 +465,7 @@
         '</div><b>' + esc(it.title) + '</b><small>' + esc(sub2) + '</small></button>';
     }
     var ph = it.poster ? '<img loading="lazy" alt="" src="' + esc(it.poster) + '">' : '<span class="nt">' + esc(it.title) + '</span>';
-    var sub = opt.sub || ((it.t === 'tv' ? 'Serie' : 'Película') + (it.y ? ' · ' + it.y : ''));
+    var sub = opt.sub || (it.fresh ? (a ? a.n : it.plat || 'Serie') + (it.today ? ' · Nuevo hoy' : ' · Capítulo nuevo') : (it.t === 'tv' ? 'Serie' : 'Película') + (it.y ? ' · ' + it.y : ''));
     return '<button class="card" data-s="' + it.s + '" data-id="' + esc(it.id) + '" data-t="' + it.t + '" aria-label="' + esc(it.title + ', ' + sub) + '"><div class="ph">' + ph +
       (opt.badge ? '<span class="new">' + esc(opt.badge) + '</span>' : '') + (a && !opt.noplat ? platBadge(a) : '') +
       '</div><b>' + esc(it.title) + '</b><small>' + esc(sub) + '</small></button>';
@@ -510,9 +510,9 @@
       lists.forEach(function (eps, di) {
         eps.forEach(function (ep) {
           var sh = ep._embedded && ep._embedded.show;
-          if (!sh || !sh.image) return;
+          if (!sh || !sh.image || /^(Sports|Talk Show|News|Variety|Award Show|Game Show)$/.test(sh.type)) return;
           var it = map[sh.id];
-          if (!it) { it = map[sh.id] = fromTvm(sh); it.eps = 0; it.today = false; it.genres = sh.genres || []; it.lang = sh.language; }
+          if (!it) { it = map[sh.id] = fromTvm(sh); it.eps = 0; it.today = false; it.fresh = true; it.genres = sh.genres || []; it.lang = sh.language; }
           it.eps++;
           if (di === 0) it.today = true;
         });
@@ -712,9 +712,11 @@
       var groups = [], mineNew = [];
       APPS.forEach(function (a) { if (owns(a.id)) groups.push(all.filter(function (x) { var b = appFor(x.plat); return b && b.id === a.id; })); });
       for (var gi = 0; gi < 6; gi++) groups.forEach(function (g) { if (g[gi]) mineNew.push(g[gi]); });
-      var rows = row('Nuevo en tus apps', mineNew.slice(0, 24));
-      rows += row('Estrenos', all.filter(function (x) { return x.today; }).slice(0, 20));
-      rows += row('Lo más visto', all.slice(5, 25));
+      var used = {}, take = function (l, n) { return l.filter(function (x) { if (used[x.id]) return false; used[x.id] = 1; return true; }).slice(0, n); };
+      hero.forEach(function (x) { used[x.id] = 1; });
+      var rows = row('Nuevo en tus apps', take(mineNew, 24));
+      rows += row('Estrenos de hoy', take(all.filter(function (x) { return x.today; }), 20));
+      rows += row('Populares esta semana', take(all, 20));
       if (SNAP) rows += row('Las favoritas de todos', SNAP.popular.map(function (id) { return SNAP.byId[id]; }).filter(Boolean).map(fromSnap));
       return Promise.all(hero.map(backdrop)).then(function (bgs) {
         hero.forEach(function (h, i) { h.back = bgs[i] || (h.poster || '').replace('medium_portrait', 'original_untouched'); });
@@ -779,7 +781,7 @@
       }
       var cta = a ? '<a class="btn main" href="' + esc(openUrl(a, h.title)) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver en ' + esc(a.n) + '</a>'
         : '<button class="btn main" data-s="' + h.s + '" data-id="' + h.id + '" data-t="' + h.t + '">' + ic('play') + 'Dónde ver</button>';
-      return '<div class="slide" role="group" aria-roledescription="destacado" aria-label="' + (i + 1) + ' de ' + list.length + '" style="background-image:url(\'' + esc(h.back || h.poster) + '\')"><div>' +
+      return '<div class="slide" role="group" aria-roledescription="destacado" aria-label="' + (i + 1) + ' de ' + list.length + '" ' + (i ? 'data-bg="' + esc(h.back || h.poster) + '"' : 'style="background-image:url(\'' + esc(h.back || h.poster) + '\')"') + '><div>' +
         '<span class="kicker">' + (a ? platBadge(a, a.n) : '') + '<span>' + (h.t === 'tv' ? 'Serie' : 'Película') + (h.y ? ' · ' + h.y : '') + '</span></span>' +
         '<h1>' + esc(h.title) + '</h1>' + (h.ov ? '<p>' + esc(h.ov) + '</p>' : '') +
         '<div class="acts">' + cta + '<button class="btn ghost" data-s="' + h.s + '" data-id="' + h.id + '" data-t="' + h.t + '">Más info</button></div></div></div>';
@@ -793,7 +795,9 @@
     if (!s || s.children.length < 2) return;
     var dots = document.querySelectorAll('.dots button'), paused = false;
     function idx() { return Math.round(s.scrollLeft / s.clientWidth); }
-    s.addEventListener('scroll', function () { var i = idx(); for (var k = 0; k < dots.length; k++) dots[k].classList.toggle('on', k === i); }, { passive: true });
+    function bg(i) { var el = s.children[i]; if (el && el.getAttribute('data-bg')) { el.style.backgroundImage = "url('" + el.getAttribute('data-bg').replace(/'/g, '%27') + "')"; el.removeAttribute('data-bg'); } }
+    setTimeout(function () { bg(1); }, 2500); // el siguiente se precarga cuando el inicio ya cargó
+    s.addEventListener('scroll', function () { var i = idx(); bg(i); bg(i + 1); for (var k = 0; k < dots.length; k++) dots[k].classList.toggle('on', k === i); }, { passive: true });
     ['pointerdown', 'focusin', 'touchstart'].forEach(function (ev) { s.addEventListener(ev, function () { paused = true; }, { passive: true }); });
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     heroTimer = setInterval(function () {
@@ -1004,7 +1008,7 @@
       var groups = [];
       allCh.forEach(function (c) { if (groups.indexOf(c.g) < 0) groups.push(c.g); });
       var list = allCh.map(function (c, i) { return i; }).filter(function (i) { return !liveG || allCh[i].g === liveG; });
-      return '<div class="livewrap"><div class="stage" id="stage">' + stageEmpty() + '</div><div>' +
+      return '<div class="livewrap"><div class="stage idle" id="stage">' + stageEmpty() + '</div><div>' +
         '<div class="chips" style="padding-left:0;padding-right:0">' + '<button class="chip' + (!liveG ? ' on' : '') + '" data-act="lg" data-g="">Todos</button>' +
         groups.map(function (g) { return '<button class="chip' + (g === liveG ? ' on' : '') + '" data-act="lg" data-g="' + esc(g) + '">' + esc(g) + '</button>'; }).join('') + '</div>' +
         '<div class="chlist">' + list.map(function (i) {
@@ -1036,6 +1040,7 @@
     var c = allCh[i], st = document.getElementById('stage');
     if (!c || !st) return;
     stopLive();
+    st.classList.remove('idle');
     playing = i;
     if (i < CHANNELS.length) { S.lastCh = i; save(); }
     var marks = document.querySelectorAll('.ch'); for (var k = 0; k < marks.length; k++) marks[k].classList.toggle('on', marks[k].getAttribute('data-i') === String(i));
@@ -1059,6 +1064,7 @@
       scr.insertAdjacentHTML('beforeend', '<div class="ov2"><div>' + ic('signal') + '<h3>' + esc(c.n) + ' no está transmitiendo</h3><p>Puede estar fuera del aire o no disponible en tu país.</p><button class="btn acc" data-act="chstep" data-d="1">Probar el siguiente</button></div></div>');
     }
     if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = c.u; v.addEventListener('error', fail); }
+    else if (!window.Hls) { loadHls().then(function () { if (playing === i && window.Hls) play(i); else fail(); }); return; }
     else if (window.Hls && window.Hls.isSupported()) {
       hls = new window.Hls({ enableWorker: true, lowLatencyMode: true });
       hls.on(window.Hls.Events.ERROR, function (e, d) { if (d.fatal) fail(); });
@@ -1508,7 +1514,7 @@
           (g === 'Colombia' ? 'Vuelve con el torneo de inicio de año. Los partidos aparecerán aquí apenas se programen.' : 'Los partidos aparecen aquí apenas se programan.') + '</p></div>';
       }
       if (past.length) html += '<section class="mday past"><h3>Resultados recientes</h3>' + past.slice(0, g ? 30 : 15).map(matchRow).join('') + '</section>';
-      html += '<p class="note pad" style="margin-top:22px">Horarios en tu hora local. «Dónde verlo» es la guía habitual de cada torneo en Colombia: los derechos cambian, confírmalo en la app antes del partido. Datos: ESPN' + (fut.slow ? ', actualizados cada hora' : '') + '.</p>';
+      html += '<p class="note pad futnote" style="margin-top:22px">Horarios en tu hora local. «Dónde verlo» es la guía habitual de cada torneo en Colombia: los derechos cambian, confírmalo en la app antes del partido. Datos: ESPN' + (fut.slow ? ', actualizados cada hora' : '') + '.</p>';
       return html;
     }).then(function (h) { setTimeout(refreshLive, 0); return h; });
   };
@@ -1864,25 +1870,26 @@
     }).join('') + '</div>';
   }
   VIEWS.perfil = function () {
-    return '<div class="head"><h1>Perfil</h1><p>' + (S.sync ? 'Sincronizado con los dispositivos de tu familia.' : 'Todo se guarda en este dispositivo.') + '</p></div><div class="form">' + syncBox() +
+    return '<div class="head"><h1>Perfil</h1><p>' + (S.sync ? 'Sincronizado con los dispositivos de tu familia.' : 'Todo se guarda en este dispositivo.') + '</p></div><div class="form">' +
       '<div class="box"><h2>¿Quién está viendo?</h2><p>Cada persona tiene su propia lista.</p><div class="profiles">' +
       S.profiles.map(function (x) { return '<button class="prof' + (x.id === S.cur ? ' on' : '') + '" data-act="prof" data-id="' + esc(x.id) + '"><span class="avatar" style="background:' + esc(x.color) + '">' + esc(initials(x.name)) + '</span>' + esc(x.name) + '</button>'; }).join('') +
       '<button class="prof add" data-act="addprof"><span class="avatar">＋</span>Agregar</button></div>' +
       '<form class="field" id="profform" hidden style="margin-top:14px"><input id="profname" placeholder="Nombre" maxlength="20" autocomplete="off"><button class="btn acc">Crear perfil</button></form>' +
       (S.profiles.length > 1 ? '<p style="margin:12px 0 0"><button class="btn sm ghost" data-act="delprof">Borrar el perfil «' + esc(prof().name) + '»</button></p>' : '') + '</div>' +
 
+      '<div class="box"><h2>Mis apps</h2><p>Toca las que tienes. Las destacamos, abrimos los títulos ahí y aparecen en tu inicio.</p>' + appsGrid() + '</div>' +
+
+      (SNAP ? '' : '<div class="box"><h2>Películas y «dónde ver» en español</h2>' + (S.key ? '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Activado</span>' : '<span class="status">No activado</span>') +
+      '<p>Kinora usa TMDB, la base de datos de cine más grande, gratuita para uso personal.</p>' +
+      (S.key ? '' : '<details class="setup"><summary>Cómo conseguir la clave (2 minutos)</summary><ol class="steps"><li>Crea una cuenta gratis en <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener" style="color:var(--acc2)">themoviedb.org</a>.</li><li>Entra a <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener" style="color:var(--acc2)">Ajustes → API</a> y pide una clave de tipo «Personal».</li><li>Copia el «Token de acceso de lectura» y pégalo aquí.</li></ol></details>') +
+      '<form class="field" id="keyform"><input id="keyin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega aquí tu clave de TMDB" value="' + esc(S.key) + '"><button class="btn acc">' + (S.key ? 'Actualizar' : 'Activar') + '</button></form></div>') +
+
+      syncBox() +
       '<div class="box"><h2>Al abrir Kinora</h2><p>Elige quién va a ver y disfruta la intro con movimiento y sonido.</p><div class="chips" style="padding:0;margin-top:12px">' +
         '<button class="chip' + (S.intro !== false ? ' on' : '') + '" data-act="intro" aria-pressed="' + (S.intro !== false) + '">Intro al abrir</button>' +
         '<button class="chip' + (S.introSnd !== false ? ' on' : '') + '" data-act="introsnd" aria-pressed="' + (S.introSnd !== false) + '">Sonido de la intro</button>' +
         '<button class="chip" data-act="introtest">Ver la intro</button></div>' +
         '<p class="note" style="margin-top:10px">En iPhone, el sonido no se escucha si el teléfono está en silencio.</p></div>' +
-
-      '<div class="box"><h2>Mis apps</h2><p>Toca las que tienes. Las destacamos, abrimos los títulos ahí y aparecen en tu inicio.</p>' + appsGrid() + '</div>' +
-
-      (SNAP ? '' : '<div class="box"><h2>Películas y «dónde ver» en español</h2>' + (S.key ? '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Activado</span>' : '<span class="status">No activado</span>') +
-      '<p>Kinora usa TMDB, la base de datos de cine más grande, gratuita para uso personal.</p>' +
-      (S.key ? '' : '<ol class="steps"><li>Crea una cuenta gratis en <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener" style="color:var(--acc2)">themoviedb.org</a>.</li><li>Entra a <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener" style="color:var(--acc2)">Ajustes → API</a> y pide una clave de tipo «Personal».</li><li>Copia el «Token de acceso de lectura» y pégalo aquí.</li></ol>') +
-      '<form class="field" id="keyform"><input id="keyin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega aquí tu clave de TMDB" value="' + esc(S.key) + '"><button class="btn acc">' + (S.key ? 'Actualizar' : 'Activar') + '</button></form></div>') +
 
       '<div class="box"><h2>País</h2><p>Define en qué apps aparece cada título.</p><div class="field"><select id="region" aria-label="País">' +
       REGIONS.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === S.region ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div></div>' +
@@ -1908,14 +1915,14 @@
       '<div class="acts"><button class="btn acc" data-act="syncinvite">Agregar otro dispositivo</button><button class="btn" data-act="syncnow">Sincronizar ahora</button><button class="btn ghost" data-act="syncoff">Desconectar</button></div>' +
       '<p class="note" style="margin-top:10px">Envía el enlace de «Agregar otro dispositivo» solo a tu familia: con él se ven y editan sus perfiles y listas.</p></div>';
     return '<div class="box"><h2>Sincroniza tus dispositivos</h2><span class="status">No conectado</span>' +
-      '<p>Empieza una película en el celular y termínala en el TV, con los mismos perfiles y listas en toda la familia. También activa «Ver juntos». Usa una base de datos gratuita de Supabase que solo es tuya.</p>' +
-      '<ol class="steps"><li>Crea una cuenta gratis en <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener" style="color:var(--acc2)">supabase.com</a> (puedes entrar con GitHub) y luego «New project». Elige la región São Paulo.</li>' +
+      '<p>Empieza una película en el celular y termínala en el TV, con los mismos perfiles y listas en toda la familia. También activa «Ver juntos» y la votación en familia.</p>' +
+      '<details class="setup"><summary>Conectar (10 minutos, gratis)</summary><p>Usa una base de datos gratuita de Supabase que solo es tuya.</p><ol class="steps"><li>Crea una cuenta gratis en <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener" style="color:var(--acc2)">supabase.com</a> (puedes entrar con GitHub) y luego «New project». Elige la región São Paulo.</li>' +
       '<li>Abre <b>SQL Editor</b>, pega el código de abajo y toca <b>Run</b>.</li>' +
       '<li>En <b>Project Settings → API</b> (o «Connect»), copia la <b>Project URL</b> y la clave <b>anon</b> o <b>publishable</b>, y pégalas aquí.</li></ol>' +
       '<details><summary>Código SQL para el paso 2</summary><textarea class="syncsql" id="syncsql" readonly spellcheck="false">' + esc(window.KinoraCloud.SQL) + '</textarea><button class="btn sm" data-act="copysql" style="margin-top:8px">Copiar código</button></details>' +
       '<form id="syncform" style="margin-top:14px"><div class="field"><input id="syncu" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://xxxx.supabase.co"></div>' +
       '<div class="field"><input id="synck" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Clave anon o publishable"><button class="btn acc">Conectar</button></div></form>' +
-      '<p class="note" style="margin-top:10px">¿Alguien de tu familia ya lo conectó? Pídele el enlace de «Agregar otro dispositivo» y ábrelo aquí.</p></div>';
+      '<p class="note" style="margin-top:10px">¿Alguien de tu familia ya lo conectó? Pídele el enlace de «Agregar otro dispositivo» y ábrelo aquí.</p></details></div>';
   }
 
   /* ================= Bienvenida ================= */
@@ -2100,6 +2107,13 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') syncNow(); });
   setInterval(function () { if (document.visibilityState === 'visible') syncNow(); }, 60000);
   // al abrir: «¿Quién va a ver?» y luego la intro (el toque permite el sonido)
+  var hlsP = null;
+  function loadHls() { // hls.js (400 KB) solo hace falta en navegadores sin HLS nativo: se carga después de abrir la app
+    if (window.Hls) return Promise.resolve();
+    return hlsP || (hlsP = new Promise(function (ok) { var sc = document.createElement('script'); sc.src = 'vendor/hls.min.js'; sc.onload = sc.onerror = function () { ok(); }; document.head.appendChild(sc); }));
+  }
+  window.KinoraLoadHls = loadHls;
+  setTimeout(function () { if (!document.createElement('video').canPlayType('application/vnd.apple.mpegurl')) loadHls(); }, 4000);
   function launch() {
     if (handleLink()) return;
     syncNow();
