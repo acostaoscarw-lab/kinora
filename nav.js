@@ -1,0 +1,82 @@
+/* Navegación con control remoto (flechas / D-pad) para Samsung, LG, Android TV y teclado. */
+(function () {
+  var SEL = 'a[href],button:not([disabled]),input,select,[tabindex="0"]';
+  var DIRS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Left: 'l', Right: 'r', Up: 'u', Down: 'd' };
+  var KEYCODES = { 37: 'l', 38: 'u', 39: 'r', 40: 'd' };
+  var BACK = { 8: 1, 27: 1, 461: 1, 10009: 1 }; // Backspace, Esc, LG back, Samsung back
+
+  function scope() {
+    var layer = document.getElementById('layer');
+    return layer && !layer.hidden ? layer : document.body;
+  }
+  function visible(el) {
+    var r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    var s = getComputedStyle(el);
+    return s.visibility !== 'hidden' && s.display !== 'none';
+  }
+  function list() {
+    var all = scope().querySelectorAll(SEL), out = [];
+    for (var i = 0; i < all.length; i++) if (visible(all[i])) out.push(all[i]);
+    return out;
+  }
+  function center(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+
+  function move(dir) {
+    var items = list();
+    var cur = document.activeElement;
+    if (!cur || cur === document.body || items.indexOf(cur) < 0) {
+      if (items[0]) focus(items[0]);
+      return;
+    }
+    var a = cur.getBoundingClientRect(), ca = center(a);
+    var best = null, bestScore = Infinity;
+    for (var i = 0; i < items.length; i++) {
+      var el = items[i];
+      if (el === cur) continue;
+      var b = el.getBoundingClientRect(), cb = center(b);
+      var dx = cb.x - ca.x, dy = cb.y - ca.y, main, cross;
+      if (dir === 'r') { if (b.left < a.right - 4) continue; main = b.left - a.right; cross = Math.abs(dy); }
+      else if (dir === 'l') { if (b.right > a.left + 4) continue; main = a.left - b.right; cross = Math.abs(dy); }
+      else if (dir === 'd') { if (b.top < a.bottom - 4) continue; main = b.top - a.bottom; cross = Math.abs(dx); }
+      else { if (b.bottom > a.top + 4) continue; main = a.top - b.bottom; cross = Math.abs(dx); }
+      var score = Math.max(main, 0) + cross * (dir === 'u' || dir === 'd' ? 0.6 : 3);
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    if (best) focus(best);
+  }
+  function focus(el) {
+    var prev = document.querySelector('.kf');
+    if (prev) prev.classList.remove('kf');
+    el.classList.add('kf');
+    el.focus({ preventScroll: true });
+    try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
+    catch (e) { el.scrollIntoView(false); }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (window.KinoraPlayerOpen) return;
+    var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
+    var dir = DIRS[e.key] || KEYCODES[e.keyCode];
+    if (dir) {
+      if (typing && (dir === 'l' || dir === 'r') && t.type !== 'checkbox') return;
+      if (t && t.tagName === 'VIDEO') return;
+      e.preventDefault();
+      move(dir);
+      return;
+    }
+    var ch = { 33: -1, 34: 1, 427: 1, 428: -1 }[e.keyCode];
+    if (ch && !typing && window.KinoraChannel && window.KinoraChannel(ch)) { e.preventDefault(); return; }
+    if ((BACK[e.keyCode] || e.key === 'GoBack' || e.key === 'BrowserBack') && !(typing && e.keyCode === 8)) {
+      if (window.KinoraBack && window.KinoraBack()) e.preventDefault();
+    }
+  });
+  document.addEventListener('pointerdown', function () {
+    var prev = document.querySelector('.kf');
+    if (prev) prev.classList.remove('kf');
+  });
+  window.KinoraFocusFirst = function () {
+    var items = list();
+    if (items.length) focus(items[0]);
+  };
+})();

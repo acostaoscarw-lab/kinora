@@ -1,0 +1,1110 @@
+/* Kinora: películas, series y TV en vivo en un solo lugar.
+   JavaScript plano (sin compilación) para que funcione también en los navegadores de los TVs.
+   Fuentes: TVmaze (series, sin clave), TMDB (películas y "dónde ver", con clave gratuita opcional). */
+(function () {
+  'use strict';
+
+  /* ================= Datos fijos ================= */
+  var TVM = 'https://api.tvmaze.com';
+  var TMDB = 'https://api.themoviedb.org/3';
+  var IMG = 'https://image.tmdb.org/t/p/';
+  var REGIONS = [['CO', 'Colombia'], ['MX', 'México'], ['US', 'Estados Unidos'], ['ES', 'España'], ['AR', 'Argentina'], ['CL', 'Chile'], ['PE', 'Perú'], ['EC', 'Ecuador'], ['VE', 'Venezuela']];
+
+  // s = URL de búsqueda dentro de la app (solo donde existe); m = cómo se llama en los catálogos.
+  var APPS = [
+    { id: 'netflix', n: 'Netflix', k: 'N', c: '#c50f1c', u: 'https://www.netflix.com', s: 'https://www.netflix.com/search?q=', m: /netflix/i },
+    { id: 'disney', n: 'Disney+', k: 'D+', c: '#113ccf', u: 'https://www.disneyplus.com', s: 'https://www.disneyplus.com/search?q=', m: /disney|star\+|hulu/i },
+    { id: 'hbomax', n: 'HBO Max', k: 'max', c: '#5a26c9', u: 'https://play.hbomax.com', s: 'https://play.hbomax.com/search?q=', m: /^(hbo ?)?max$|hbo/i },
+    { id: 'prime', n: 'Prime Video', k: 'P', c: '#1a98ff', u: 'https://www.primevideo.com', s: 'https://www.primevideo.com/search?phrase=', m: /amazon|prime video/i },
+    { id: 'paramount', n: 'Paramount+', k: 'P+', c: '#0064ff', u: 'https://www.paramountplus.com', m: /paramount/i },
+    { id: 'appletv', n: 'Apple TV+', k: 'tv', c: '#333', u: 'https://tv.apple.com', s: 'https://tv.apple.com/search?term=', m: /apple tv/i },
+    { id: 'youtube', n: 'YouTube', k: '▶', c: '#e30f0f', u: 'https://www.youtube.com', s: 'https://www.youtube.com/results?search_query=', m: /youtube/i, free: 1 },
+    { id: 'spotify', n: 'Spotify', k: 'S', c: '#1aa34a', u: 'https://open.spotify.com', music: 1 },
+    { id: 'winsports', n: 'Win Sports', k: 'W', c: '#00843d', u: 'https://www.winsports.co', sport: 1 },
+    { id: 'crunchyroll', n: 'Crunchyroll', k: 'C', c: '#f47521', u: 'https://www.crunchyroll.com', s: 'https://www.crunchyroll.com/search?q=', m: /crunchyroll/i },
+    { id: 'vix', n: 'ViX', k: 'V', c: '#ff5c00', u: 'https://vix.com', m: /\bvix\b/i, free: 1 },
+    { id: 'pluto', n: 'Pluto TV', k: 'P', c: '#2d2d9b', u: 'https://pluto.tv', m: /pluto/i, free: 1 },
+    { id: 'tubi', n: 'Tubi', k: 'T', c: '#7408ff', u: 'https://tubitv.com', m: /tubi/i, free: 1 },
+    { id: 'rtvcplay', n: 'RTVC Play', k: 'R', c: '#0a6b5d', u: 'https://www.rtvcplay.co', free: 1 },
+    { id: 'plex', n: 'Plex', k: 'P', c: '#c98a00', u: 'https://watch.plex.tv', m: /plex/i, free: 1 }
+  ];
+
+  // Canales gratuitos transmitidos por el propio canal o por una plataforma oficial.
+  var CHANNELS = [
+    { n: 'Señal Colombia', g: 'TV pública', u: 'https://streaming.rtvc.gov.co/TV_Senal_Colombia_live/smil:live.smil/playlist.m3u8', c: '#e5007d', k: 'SC' },
+    { n: 'Canal Institucional', g: 'TV pública', u: 'https://streaming.rtvc.gov.co/TV_CanalInstitucional_live/smil:live.smil/playlist.m3u8', c: '#003b7a', k: 'CI' },
+    { n: 'RCN Más', g: 'Novelas y entretenimiento', u: 'https://rcntv-rcnmas-1-us.roku.wurl.tv/3000.m3u8', c: '#0047ab', k: 'R+' },
+    { n: 'Red+ Noticias', g: 'Noticias', u: 'https://inforedvos.lcdn.claro.net.co/Content/HLS_HLS_DIR/Live/channel(REDMASHDWEB)/master.m3u8', c: '#d00', k: 'R+' },
+    { n: 'Blu Radio', g: 'Noticias', u: 'https://mdstrm.com/live-stream-playlist/58d1921a72e2b22e2905e493.m3u8', c: '#0057b8', k: 'BLU' },
+    { n: 'Radiónica', g: 'Música', u: 'https://streaming.rtvc.gov.co/TV_Radionica_live/live-750/playlist.m3u8', c: '#222', k: 'Rn' },
+    { n: 'La Kalle', g: 'Música', u: 'https://mdstrm.com/live-stream-playlist/58d191f07290fbb058025843.m3u8', c: '#e09b00', k: 'LK' }
+  ];
+  // Películas propias: cine abierto de la Blender Foundation (licencia CC BY), servido por Kinora en HLS adaptable.
+  var FILMS = [
+    { id: 'sintel', ia: 'Sintel', file: 'sintel-2048-stereo.mp4', title: 'Sintel', year: 2010, dur: 888, age: '+12', g: ['Fantasía', 'Aventura', 'Animación'], dir: 'Colin Levy',
+      tag: 'Una cazadora. Un dragón. Una promesa.',
+      ov: 'Sintel cruza montañas heladas y desiertos interminables buscando a Scales, la cría de dragón que rescató y crió como a un hermano hasta que se la arrebataron. Al final del camino la espera una verdad que lo cambia todo.',
+      subs: [['es', 'Español'], ['en', 'English']], intro: null, credits: 742, thumbs: 68 },
+    { id: 'tos', ia: 'Tears-of-Steel', file: 'tears_of_steel_720p.mp4', title: 'Tears of Steel', year: 2012, dur: 734, age: '+12', g: ['Ciencia ficción', 'Acción'], dir: 'Ian Hubert',
+      tag: 'Para salvar el futuro, hay que reparar el pasado.',
+      ov: 'En una Ámsterdam devastada por robots, un grupo de científicos y guerreros prepara un plan desesperado: recrear en un puente el momento exacto en que una pareja se separó, para cambiar el destino del mundo.',
+      subs: [['es', 'Español'], ['en', 'English']], intro: null, credits: 588, thumbs: 66 },
+    { id: 'bbb', ia: 'BigBuckBunny_124', file: 'Content/big_buck_bunny_720p_surround.mp4', title: 'Big Buck Bunny', year: 2008, dur: 596, age: 'TP', g: ['Comedia', 'Animación', 'Familiar'], dir: 'Sacha Goedegebure',
+      tag: 'No le busques pelea a un conejo gigante.',
+      ov: 'Un conejo enorme y bonachón despierta con ganas de disfrutar la primavera, hasta que tres roedores bravucones se meten con él y con las mariposas del bosque. Lo que sigue es la venganza más ingeniosa de la pradera. Sin diálogos: ideal para toda la familia.',
+      subs: [], intro: null, credits: 490, thumbs: 90 },
+    { id: 'ed', ia: 'ElephantsDream', file: 'ed_hd.mp4', title: 'Elephants Dream', year: 2006, dur: 658, age: '+7', g: ['Ciencia ficción', 'Animación', 'Surrealista'], dir: 'Bassam Kurdali',
+      tag: 'La primera película abierta de la historia.',
+      ov: 'Proog guía al joven Emo por una máquina infinita de cables, teléfonos y puertas imposibles. Lo que para uno es un mundo maravilloso, para el otro es una prisión. Un viaje surrealista que inauguró el cine de código abierto.',
+      subs: [], intro: [0, 22], credits: 568, thumbs: 90 },
+    { id: 'cam', ia: 'Caminandes2GranDillama', file: '02_gran_dillama_1080p.mp4', title: 'Caminandes: Gran Dillama', year: 2013, dur: 146, age: 'TP', g: ['Comedia', 'Animación', 'Familiar'], dir: 'Pablo Vázquez',
+      tag: 'Una llama. Una cerca eléctrica. Cero paciencia.',
+      ov: 'Koro, una llama de la Patagonia, ve que el pasto del otro lado de la cerca es mucho más verde. El problema: la cerca está electrificada. Un corto sin diálogos, perfecto para los más pequeños.',
+      subs: [], intro: null, credits: 128, thumbs: 90 }
+  ];
+  FILMS.forEach(function (f) { f.col = 'kin'; });
+  /* Cortos de Blender Studio: video oficial de su canal de YouTube, reproducido dentro de Kinora */
+  var BS = [
+    ['spring', 'WhWc3b3KhnY', 'Spring', 2019, 464, '+7', ['Fantasía', 'Animación'], 'Andy Goralczyk', 'Una pastora, su perro y los espíritus de la montaña.', 'Una joven pastora y su perro se enfrentan a antiguos espíritus para que el ciclo de la vida siga su curso. Un cuento visual sobre el miedo, la pérdida y la primavera que siempre vuelve.'],
+    ['sprite', '_cMxraX_5RE', 'Sprite Fright', 2021, 629, '+12', ['Comedia', 'Terror', 'Animación'], 'Matthew Luhn y Hjalti Hjálmarsson', 'Unos adolescentes, un bosque y unos duendes nada amigables.', 'Un grupo de adolescentes llega a un bosque británico para pasar el día. Lo que no saben es que lo cuidan unos pequeños seres de hongo que no toleran a los visitantes maleducados. Comedia de terror al estilo de los 80.'],
+    ['cosmos', 'Y-rmzh0PI3c', 'Cosmos Laundromat', 2015, 730, '+12', ['Ciencia ficción', 'Comedia', 'Animación'], 'Mathieu Auvray', 'Una oveja cansada de vivir. Un vendedor con otra idea.', 'En una isla desolada, Franck, una oveja harta de todo, conoce a Victor, un extraño vendedor que le ofrece el regalo de una vida. Y luego otra, y otra más.'],
+    ['agent', 'mN0zPOpADL4', 'Agent 327: Operation Barbershop', 2017, 231, '+7', ['Acción', 'Comedia', 'Animación'], 'Colin Levy y Hjalti Hjálmarsson', 'El agente secreto más torpe de Holanda.', 'El agente 327 se infiltra en una barbería de Ámsterdam que esconde mucho más que tijeras y navajas. Acción y humor con el espía clásico del cómic holandés.'],
+    ['coffee', 'PVGeM40dABA', 'Coffee Run', 2020, 182, 'TP', ['Comedia', 'Animación'], 'Hjalti Hjálmarsson', 'Un café de más puede cambiarlo todo.', 'Impulsada por la cafeína, una joven atraviesa a toda velocidad sus recuerdos y sus pérdidas en una carrera que no puede detener.'],
+    ['charge', 'UXqq0ZvbOnk', 'Charge', 2022, 240, '+12', ['Acción', 'Ciencia ficción', 'Animación'], 'Blender Studio', 'Un mundo sin energía. Una anciana con un plan.', 'En un futuro donde la energía vale más que el oro, una anciana se enfrenta a un robot de seguridad para conseguir lo que necesita.'],
+    ['wing', 'u9lj-c29dxI', 'Wing It!', 2023, 260, 'TP', ['Comedia', 'Animación', 'Familiar'], 'Blender Studio', 'Un gato y un perro quieren volar.', 'Un gato y un perro construyen un cohete con lo que encuentran en la granja. ¿Qué podría salir mal? Todo.'],
+    ['llamigos', 'SkVqJ1SGeL0', 'Caminandes 3: Llamigos', 2016, 150, 'TP', ['Comedia', 'Animación', 'Familiar'], 'Pablo Vázquez', 'Koro vuelve, ahora con un pingüino.', 'En pleno invierno patagónico, la llama Koro busca comida y se cruza con Oti, un pingüino con el que tendrá que compartir mucho más que unas bayas.'],
+    ['hero', 'pKmSdY56VtY', 'Hero', 2018, 238, '+7', ['Aventura', 'Animación'], 'Daniel Martínez Lara', 'Dibujada a mano, en 3D.', 'Una joven y un dragón en un duelo épico, animado a mano en un espacio tridimensional. Una demostración de lo que se puede hacer con Grease Pencil.'],
+    ['glass', 'lqiN98z6Dak', 'Glass Half', 2015, 193, 'TP', ['Comedia', 'Animación'], 'Beau Janzen', 'Dos críticos, una galería y ningún acuerdo.', 'En una galería de arte, dos críticos no logran ponerse de acuerdo sobre nada. Un duelo de egos donde el arte es lo de menos.']
+  ].map(function (a) { return { id: 'bs-' + a[0], yt: a[1], title: a[2], year: a[3], dur: a[4], age: a[5], g: a[6], dir: a[7], tag: a[8], ov: a[9], col: 'bs', subs: [] }; });
+  /* Clásicos de dominio público del Internet Archive (archive.org, colección Feature Films) */
+  var IA = [
+    ['his_girl_friday', 'his_girl_friday.mp4', 'Luna nueva', 'His Girl Friday', 1940, 5504, 'TP', ['Comedia', 'Romance'], 'Howard Hawks', 'Cary Grant y Rosalind Russell a toda velocidad.', 'Un editor de periódico hace lo imposible para que su exesposa, la mejor reportera de la ciudad, no se case y cubra una última gran noticia. Una de las comedias más rápidas e ingeniosas de Hollywood.'],
+    ['The_General_Buster_Keaton', 'The_General.mp4', 'El maquinista de la General', 'The General', 1926, 4723, 'TP', ['Comedia', 'Aventura', 'Cine mudo'], 'Buster Keaton y Clyde Bruckman', 'La persecución en tren más famosa del cine mudo.', 'Durante la guerra civil estadounidense, un maquinista persigue a los espías que le robaron su locomotora, La General, y a su novia. Buster Keaton en estado puro.'],
+    ['charlie_chaplin_film_fest', 'charlie_chaplin_film_fest.mp4', 'Festival Charlie Chaplin', 'Charlie Chaplin Festival', 1938, 4646, 'TP', ['Comedia', 'Cine mudo'], 'Charles Chaplin', 'Cuatro cortos clásicos de Charlot.', 'Una selección de los cortos que Chaplin rodó en 1916 y 1917, reunidos con música y efectos. Risas para toda la familia con el vagabundo más famoso del cine.'],
+    ['TheFlyingDeuces', 'The_Flying_Deuces.mp4', 'Laurel y Hardy en la Legión Extranjera', 'The Flying Deuces', 1939, 4077, 'TP', ['Comedia'], 'A. Edward Sutherland', 'El Gordo y el Flaco se alistan por despecho.', 'Después de un desengaño amoroso, Oliver arrastra a Stan a la Legión Extranjera francesa. Los problemas, los aviones y las canciones no tardan en llegar.'],
+    ['gullivers_travels1939', 'gullivers_travels1939.mp4', 'Los viajes de Gulliver', "Gulliver's Travels", 1939, 4359, 'TP', ['Animación', 'Familiar', 'Aventura'], 'Dave Fleischer', 'Un gigante en el país de los diminutos.', 'Tras un naufragio, Gulliver despierta en Liliput, un reino de personas diminutas a punto de entrar en guerra por una canción de boda. Clásico de la animación de los estudios Fleischer.'],
+    ['JungleBook', 'Jungle_Book.mp4', 'El libro de la selva', 'Jungle Book', 1942, 6294, 'TP', ['Aventura', 'Familiar'], 'Zoltan Korda', 'Mowgli, el niño criado por lobos.', 'Mowgli vuelve a la aldea después de crecer entre los animales de la selva, pero la codicia de los hombres pone en peligro a todos. Adaptación en Technicolor del libro de Kipling.'],
+    ['little_princess', 'little_princess.mp4', 'La princesita', 'The Little Princess', 1939, 5566, 'TP', ['Drama', 'Familiar'], 'Walter Lang', 'Shirley Temple nunca pierde la esperanza.', 'Sara vive como una princesa en un internado de Londres hasta que su padre desaparece en la guerra. Convertida en sirvienta, se niega a creer que él haya muerto.'],
+    ['royal_wedding', 'royal_wedding.mp4', 'Bodas reales', 'Royal Wedding', 1951, 5497, 'TP', ['Musical', 'Romance'], 'Stanley Donen', 'Fred Astaire baila por las paredes y el techo.', 'Dos hermanos bailarines viajan a Londres para actuar durante la boda real y cada uno encuentra el amor. Incluye el famoso número en el que Astaire baila en el techo.'],
+    ['meet_john_doe', 'meet_john_doe.mp4', 'Juan Nadie', 'Meet John Doe', 1941, 7371, 'TP', ['Drama', 'Comedia'], 'Frank Capra', 'Un hombre común contra un país entero.', 'Una periodista inventa a «Juan Nadie», un hombre que amenaza con quitarse la vida en protesta contra la injusticia. Cuando contratan a un vagabundo para interpretarlo, el personaje se vuelve un movimiento nacional.'],
+    ['penny_serenade', 'penny_serenade.mp4', 'Serenata nostálgica', 'Penny Serenade', 1941, 7147, '+7', ['Drama', 'Romance'], 'George Stevens', 'Una pareja recuerda su vida canción por canción.', 'A punto de separarse, Julie escucha los discos que marcaron su matrimonio con Roger. Cada canción la devuelve a un momento de alegría o de dolor. Con Cary Grant e Irene Dunne.'],
+    ['mclintok_widescreen', 'McLintock_512kb.mp4', 'McLintock!', 'McLintock!', 1963, 7607, '+7', ['Western', 'Comedia'], 'Andrew V. McLaglen', 'John Wayne y Maureen O’Hara, a los golpes.', 'Un poderoso ganadero ve llegar a su pueblo a su esposa, que lo dejó hace años y viene dispuesta a llevarse a su hija. Western de comedia con una de las peleas en el barro más famosas del cine.'],
+    ['lost_world', 'lost_world.mp4', 'El mundo perdido', 'The Lost World', 1925, 4085, 'TP', ['Aventura', 'Ciencia ficción', 'Cine mudo'], 'Harry O. Hoyt', 'Dinosaurios vivos en plena selva.', 'Una expedición viaja a la Amazonía para probar que los dinosaurios siguen vivos en una meseta aislada. Basada en Arthur Conan Doyle, con efectos especiales pioneros.'],
+    ['ThePhantomoftheOpera', 'Phantom_of_the_Opera_512kb.mp4', 'El fantasma de la ópera', 'The Phantom of the Opera', 1925, 6388, '+12', ['Terror', 'Cine mudo'], 'Rupert Julian', 'Lon Chaney y la máscara más famosa del cine.', 'Bajo la Ópera de París vive un hombre enmascarado obsesionado con una joven cantante. El clásico de terror mudo que hizo legendario a Lon Chaney.'],
+    ['Nosferatu_most_complete_version_93_mins.', 'Nosferatu_1922_Symphony_of_Horror_512kb.mp4', 'Nosferatu', 'Nosferatu', 1922, 5601, '+12', ['Terror', 'Cine mudo'], 'F. W. Murnau', 'El vampiro original.', 'Un agente inmobiliario viaja a los Cárpatos para cerrar un negocio con el conde Orlok, sin saber que llevará la muerte de vuelta a su ciudad. La obra maestra del expresionismo alemán.'],
+    ['DasKabinettdesDoktorCaligariTheCabinetofDrCaligari', 'The_Cabinet_of_Dr._Caligari_512kb.mp4', 'El gabinete del doctor Caligari', 'Das Cabinet des Dr. Caligari', 1920, 3061, '+12', ['Terror', 'Cine mudo'], 'Robert Wiene', 'Un sonámbulo, un doctor y una ola de crímenes.', 'En una feria de pueblo, el doctor Caligari exhibe a un sonámbulo que predice el futuro. Esa misma noche empiezan los asesinatos. Decorados imposibles y un final que cambió el cine.'],
+    ['BattleshipPotemkin', 'Battleship_Potemkin_512kb.mp4', 'El acorazado Potemkin', 'Bronenosets Potyomkin', 1925, 4381, '+12', ['Drama', 'Historia', 'Cine mudo'], 'Serguéi Eisenstein', 'La escalera de Odesa.', 'Los marineros del acorazado Potemkin se rebelan contra sus oficiales en 1905, y la ciudad de Odesa se une a ellos. Una de las películas más influyentes de la historia.'],
+    ['night_of_the_living_dead_dvd', 'Night.mp4', 'La noche de los muertos vivientes', 'Night of the Living Dead', 1968, 5731, '+15', ['Terror'], 'George A. Romero', 'La película que inventó a los zombis modernos.', 'Un grupo de desconocidos se atrinchera en una granja mientras los muertos vuelven a la vida y rodean la casa. El clásico independiente que cambió el cine de terror.'],
+    ['house_on_haunted_hill_ipod', 'house_on_haunted_hill_512kb.mp4', 'House on Haunted Hill', 'House on Haunted Hill', 1959, 4483, '+12', ['Terror', 'Misterio'], 'William Castle', 'Una noche en una casa embrujada. Diez mil dólares de premio.', 'Un millonario excéntrico, interpretado por Vincent Price, invita a cinco desconocidos a pasar la noche en una mansión con fama de asesina. Quien sobreviva hasta el amanecer, cobra.'],
+    ['CarnivalofSouls', 'CarnivalOfSouls.mp4', 'El carnaval de las almas', 'Carnival of Souls', 1962, 4979, '+12', ['Terror', 'Misterio'], 'Herk Harvey', 'Sobrevivió al accidente. ¿O no?', 'Tras salir ilesa de un accidente, una organista se muda a otra ciudad, donde la persigue un hombre pálido y la atrae un salón de baile abandonado. Un clásico de culto.'],
+    ['TheLittleShopOfHorrors1960_765', 'TheLittleShopOfHorrors1960.mp4', 'La pequeña tienda de los horrores', 'The Little Shop of Horrors', 1960, 4288, '+12', ['Comedia', 'Terror'], 'Roger Corman', 'Una planta con mucha, mucha hambre.', 'El torpe empleado de una floristería cría una planta extraña que se alimenta de sangre humana y pide cada vez más. Comedia negra de culto, con un joven Jack Nicholson.'],
+    ['Detour', 'Detour.mp4', 'Detour', 'Detour', 1945, 4058, '+12', ['Cine negro', 'Suspenso'], 'Edgar G. Ulmer', 'Un viaje a dedo que termina muy mal.', 'Un pianista cruza Estados Unidos haciendo autostop para reunirse con su novia, pero una muerte inesperada lo arrastra a una pesadilla. Joya del cine negro de bajo presupuesto.'],
+    ['TheStranger_0', 'The_Stranger.mp4', 'El extraño', 'The Stranger', 1946, 5472, '+12', ['Cine negro', 'Suspenso'], 'Orson Welles', 'Un criminal de guerra escondido en un pueblo tranquilo.', 'Un investigador sigue la pista de un criminal nazi que vive con otro nombre en un pequeño pueblo de Connecticut, a punto de casarse con la hija de un juez. Dirige y protagoniza Orson Welles.'],
+    ['ScarletStreet', 'Scarlet_Street.mp4', 'Perversidad', 'Scarlet Street', 1945, 6086, '+15', ['Cine negro', 'Drama'], 'Fritz Lang', 'Un hombre tímido, una mujer peligrosa.', 'Un cajero que pinta en sus ratos libres se enamora de una joven que, junto a su novio, planea quedarse con todo su dinero y con sus cuadros. Cine negro de Fritz Lang.'],
+    ['suddenly', 'suddenly.mp4', 'Suddenly', 'Suddenly', 1954, 4533, '+12', ['Suspenso', 'Cine negro'], 'Lewis Allen', 'Frank Sinatra como un asesino a sueldo.', 'Tres hombres toman una casa con vista a la estación de un pequeño pueblo, donde está por pasar el presidente de Estados Unidos. Thriller tenso con Frank Sinatra.'],
+    ['Sita_Sings_the_Blues', 'Sita_Sings_the_Blues.mp4', 'Sita canta el blues', 'Sita Sings the Blues', 2008, 4891, '+12', ['Animación', 'Musical', 'Comedia'], 'Nina Paley', 'El Ramayana, con canciones de jazz de los años 20.', 'La epopeya india de Sita y Rama se cruza con la historia de una animadora a la que su esposo deja por correo. Animación libre, con canciones de Annette Hanshaw.']
+  ].map(function (a) { return { id: 'ia-' + a[0].replace(/[^A-Za-z0-9]/g, '').toLowerCase().slice(0, 24), ia: a[0], file: a[1], title: a[2], orig: a[3], year: a[4], dur: a[5], age: a[6], g: a[7], dir: a[8], tag: a[9], ov: a[10], col: 'ia', subs: [] }; });
+  FILMS = FILMS.concat(BS, IA);
+  function iaUrl(f) { return 'https://archive.org/download/' + encodeURIComponent(f.ia) + '/' + f.file.split('/').map(encodeURIComponent).join('/'); }
+  function canPlay(f) { return f.col === 'kin' || !SNAP; }
+  function filmsOf(col) { return FILMS.filter(function (f) { return f.col === col && canPlay(f); }); }
+  function playable() { return FILMS.filter(canPlay); }
+  function ytImg(id, q) { return 'https://i.ytimg.com/vi/' + id + '/' + q + '.jpg'; }
+
+  function filmById(id) { for (var i = 0; i < FILMS.length; i++) if (FILMS[i].id === id) return FILMS[i]; return null; }
+  function filmItem(f) {
+    var it = { s: 'kin', id: f.id, t: 'movie', title: f.title, y: String(f.year), ov: f.ov, plat: 'Kinora', col: f.col };
+    if (f.col === 'bs') { it.poster = ytImg(f.yt, 'hqdefault'); it.back = ytImg(f.yt, 'maxresdefault'); it.fb = ytImg(f.yt, 'hqdefault'); }
+    else if (f.col === 'ia') { it.poster = it.back = 'https://archive.org/services/img/' + encodeURIComponent(f.ia); }
+    else { it.poster = 'media/' + f.id + '/poster.jpg'; it.back = 'media/' + f.id + '/back.jpg'; }
+    return it;
+  }
+  function bgUrl(it) { return "url('" + esc(it.back || it.poster) + "')" + (it.fb ? ", url('" + esc(it.fb) + "')" : ''); }
+  var COLNAME = { kin: 'Kinora', bs: 'Blender Studio', ia: 'Clásico' };
+  function fmtMin(sec) { var m = Math.round(sec / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
+
+  var COLORS = ['#ff5a5f', '#3a86ff', '#2ec4b6', '#f4a100', '#8338ec', '#fb5607', '#06b98a'];
+
+  var I = { // iconos (trazo)
+    home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    tv: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2l4 4 4-4"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    check: '<path d="M5 12l5 5 9-10"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    share: '<path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/>',
+    prev: '<path d="M15 5l-7 7 7 7"/>',
+    next: '<path d="M9 5l7 7-7 7"/>',
+    full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+    signal: '<path d="M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16" r="1.5" fill="currentColor"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>'
+  };
+  function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + '</svg>'; }
+
+  var TABS = [['inicio', 'Inicio', 'home'], ['explorar', 'Explorar', 'compass'], ['en-vivo', 'En vivo', 'tv'], ['buscar', 'Buscar', 'search'], ['mi-lista', 'Mi lista', 'bookmark']];
+
+  /* ================= Vista previa (catálogo incluido en la página) ================= */
+  var SNAP_URL = document.documentElement.getAttribute('data-snap');
+  var SNAP = null;
+  var snapReady = SNAP_URL ? fetch(SNAP_URL).then(function (r) { return r.json(); }).then(function (d) {
+    var base = SNAP_URL.replace(/[^\/]*$/, '');
+    d.byId = {};
+    d.shows.forEach(function (x) { x.poster = base + x.poster; d.byId[x.id] = x; });
+    for (var k in d.bg) d.bg[k] = base + d.bg[k];
+    SNAP = d; return d;
+  }) : null;
+  function fromSnap(x) { return { s: 'tvm', id: x.id, t: 'tv', title: x.name, poster: x.poster, back: '', y: year(x.premiered), ov: x.summary, r: x.rating, plat: x.plat, w: x.weight, today: x.today, fresh: x.fresh }; }
+
+  /* ================= Estado (en este dispositivo) ================= */
+  var KEY = 'kinora.v1';
+  var S = load();
+  function load() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    d = d || {};
+    if (!d.profiles || !d.profiles.length) d.profiles = [{ id: 'p1', name: 'Yo', color: COLORS[0] }];
+    if (!d.cur) d.cur = d.profiles[0].id;
+    d.region = d.region || 'CO';
+    d.apps = d.apps || ['netflix', 'disney', 'hbomax', 'paramount', 'youtube', 'spotify', 'winsports'];
+    d.lists = d.lists || {};
+    d.recent = d.recent || {};
+    d.searches = d.searches || [];
+    d.m3u = d.m3u || [];
+    d.key = d.key || '';
+    return d;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function prof() { for (var i = 0; i < S.profiles.length; i++) if (S.profiles[i].id === S.cur) return S.profiles[i]; return S.profiles[0]; }
+  function myList() { return S.lists[S.cur] || (S.lists[S.cur] = []); }
+  function myProg() { S.prog = S.prog || {}; return S.prog[S.cur] || (S.prog[S.cur] = {}); }
+  function progOf(id) { var p = myProg()[id]; return p && p.d ? p : null; }
+  function myRecent() { return S.recent[S.cur] || (S.recent[S.cur] = []); }
+  function lang() { return 'es-' + (S.region === 'US' ? 'MX' : S.region); }
+  function owns(appId) { return S.apps.indexOf(appId) >= 0; }
+
+  /* ================= Utilidades ================= */
+  var $view = document.getElementById('view');
+  var $layer = document.getElementById('layer');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function strip(h) { var d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<[^>]*>/g, ' '); return d.textContent.replace(/\s+/g, ' ').trim(); }
+  function year(d) { return d ? String(d).slice(0, 4) : ''; }
+  function ymd(off) { var d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function fmtDay(s) {
+    var p = String(s).split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    var diff = Math.round((d - new Date(new Date().toDateString())) / 864e5);
+    if (diff === 0) return 'hoy'; if (diff === 1) return 'mañana';
+    return d.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  function initials(n) { return String(n || '?').trim().charAt(0).toUpperCase(); }
+  function toast(msg) {
+    var old = document.querySelector('.toast'); if (old) old.remove();
+    var t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2400);
+  }
+  function appFor(name) { if (!name) return null; for (var i = 0; i < APPS.length; i++) if (APPS[i].m && APPS[i].m.test(name)) return APPS[i]; return null; }
+  function appById(id) { for (var i = 0; i < APPS.length; i++) if (APPS[i].id === id) return APPS[i]; return null; }
+  function platBadge(a, label) { return '<span class="plat"><i style="background:' + a.c + '">' + esc(a.k) + '</i>' + (label ? esc(label) : '') + '</span>'; }
+  function openUrl(a, title) { return a.s ? a.s + encodeURIComponent(title) : a.u; }
+  function jw(title) { return 'https://www.justwatch.com/' + S.region.toLowerCase() + '/buscar?q=' + encodeURIComponent(title); }
+
+  var cache = {};
+  function getJSON(url, opts, tries) {
+    if (cache[url]) return cache[url];
+    tries = tries == null ? 2 : tries;
+    cache[url] = fetch(url, opts).then(function (r) {
+      if (r.status === 429 && tries > 0) { delete cache[url]; return new Promise(function (ok) { setTimeout(ok, 1800); }).then(function () { return getJSON(url, opts, tries - 1); }); }
+      if (!r.ok) { delete cache[url]; var e = new Error(r.status === 401 ? 'badkey' : 'http' + r.status); e.status = r.status; throw e; }
+      return r.json();
+    }, function (e) { delete cache[url]; throw e; });
+    return cache[url];
+  }
+  function tvm(path) { return getJSON(TVM + path); }
+  function tmdb(path, params) {
+    params = params || {};
+    var q = [], bearer = S.key.length > 60;
+    if (params.language === undefined) params.language = lang();
+    if (!bearer) params.api_key = S.key;
+    for (var k in params) if (params[k] !== undefined && params[k] !== '') q.push(k + '=' + encodeURIComponent(params[k]));
+    return getJSON(TMDB + path + '?' + q.join('&'), bearer ? { headers: { Authorization: 'Bearer ' + S.key, accept: 'application/json' } } : undefined);
+  }
+
+  /* ================= Modelo común ================= */
+  // it = { s:'tvm'|'tmdb', id, t:'tv'|'movie', title, poster, back, y, ov, r, plat }
+  function fromTvm(x) {
+    var ch = x.webChannel || x.network || {};
+    return { s: 'tvm', id: x.id, t: 'tv', title: x.name, poster: x.image ? (x.image.medium || x.image.original) : '', back: '', y: year(x.premiered), ov: strip(x.summary), r: x.rating && x.rating.average, plat: ch.name || '', w: x.weight || 0 };
+  }
+  function fromTmdb(x, t, plat) {
+    var type = x.media_type || t || (x.first_air_date !== undefined ? 'tv' : 'movie');
+    return { s: 'tmdb', id: x.id, t: type, title: x.title || x.name || '', poster: x.poster_path ? IMG + 'w342' + x.poster_path : '', back: x.backdrop_path ? IMG + 'w1280' + x.backdrop_path : '', y: year(x.release_date || x.first_air_date), ov: x.overview || '', r: x.vote_average, plat: plat || '' };
+  }
+  function fixOld(it) { // listas guardadas por la versión anterior
+    if (!it.s) { it.s = 'tmdb'; if (it.poster && it.poster.charAt(0) === '/') it.poster = IMG + 'w342' + it.poster; if (it.back && it.back.charAt(0) === '/') it.back = IMG + 'w1280' + it.back; }
+    return it;
+  }
+  function slim(it) { return { s: it.s, id: it.id, t: it.t, title: it.title, poster: it.poster, y: it.y, plat: it.plat }; }
+
+  function card(it, opt) {
+    it = fixOld(it); opt = opt || {};
+    var a = appFor(it.plat);
+    if (it.s === 'kin') {
+      var pg = progOf(it.id), pct = pg && pg.t / pg.d < 0.95 ? Math.round(pg.t / pg.d * 100) : 0;
+      var src = opt.wide ? it.back : it.poster, fb = opt.wide && it.fb ? ' data-fb="' + esc(it.fb) + '" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute(\'data-fb\')}"' : '';
+      var sub2 = opt.sub || (pct ? 'Quedan ' + fmtMin(pg.d - pg.t) : 'Película · ' + it.y);
+      return '<button class="card' + (opt.wide ? ' wide' : '') + '" data-s="kin" data-id="' + esc(it.id) + '" data-t="movie" aria-label="' + esc(it.title + ', ' + sub2) + '"><div class="ph' + (it.col === 'ia' && !opt.wide ? ' ia' : '') + '"><img loading="lazy" alt="" src="' + esc(src) + '"' + fb + '>' +
+        '<span class="play">' + ic('play') + '</span>' + (pct ? '<span class="bar"><i style="width:' + pct + '%"></i></span>' : '') + (opt.badge ? '<span class="new">' + esc(opt.badge) + '</span>' : '') +
+        '</div><b>' + esc(it.title) + '</b><small>' + esc(sub2) + '</small></button>';
+    }
+    var ph = it.poster ? '<img loading="lazy" alt="" src="' + esc(it.poster) + '">' : '<span class="nt">' + esc(it.title) + '</span>';
+    var sub = opt.sub || ((it.t === 'tv' ? 'Serie' : 'Película') + (it.y ? ' · ' + it.y : ''));
+    return '<button class="card" data-s="' + it.s + '" data-id="' + esc(it.id) + '" data-t="' + it.t + '" aria-label="' + esc(it.title + ', ' + sub) + '"><div class="ph">' + ph +
+      (opt.badge ? '<span class="new">' + esc(opt.badge) + '</span>' : '') + (a && !opt.noplat ? platBadge(a) : '') +
+      '</div><b>' + esc(it.title) + '</b><small>' + esc(sub) + '</small></button>';
+  }
+  function row(title, items, o) {
+    o = o || {};
+    if (!items || !items.length) return '';
+    return '<section class="row"><div class="rh"><h2>' + (o.icon || '') + esc(title) + '</h2>' + (o.more ? '<a href="' + o.more + '">Ver todo</a>' : (o.note ? '<small>' + esc(o.note) + '</small>' : '')) + '</div><div class="track">' +
+      items.map(function (it, i) { return card(it, o.opts ? o.opts(it, i) : o.card); }).join('') + '</div></section>';
+  }
+  function appTile(a) {
+    return '<a class="tile" href="' + esc(a.u) + '" target="_blank" rel="noopener" style="background:' + a.c + '">' + (a.free ? '<small>Gratis</small>' : a.sport ? '<small>Deportes</small>' : a.music ? '<small>Música</small>' : '') + '<span>' + esc(a.n) + '</span></a>';
+  }
+  function skeleton(hero) {
+    var r = '<div class="skt sk"></div><div class="skrow">' + new Array(9).join('<div class="sk"></div>') + '</div>';
+    return (hero ? '<div class="sk skhero"></div>' : '<div class="head"><div class="sk" style="height:40px;width:220px"></div></div>') + r + r;
+  }
+  function empty(icon, title, text, btn) {
+    return '<div class="empty">' + ic(icon) + '<h3>' + esc(title) + '</h3><p>' + text + '</p>' + (btn || '') + '</div>';
+  }
+  function errBox(e) {
+    if (e && e.message === 'badkey') return empty('key', 'La clave de TMDB no funciona', 'Revisa que la copiaste completa.', '<a class="btn acc" href="#perfil">Revisar clave</a>');
+    return empty('signal', 'No pudimos cargar esto', 'Revisa tu conexión a internet e inténtalo otra vez.', '<button class="btn acc" data-act="reload">Reintentar</button>');
+  }
+  function unlockBanner() {
+    return '<div class="banner"><div><h3>Desbloquea películas y «dónde ver» en español</h3><p>Con una clave gratuita de TMDB verás películas, sinopsis en español y en qué app está cada título en tu país.</p></div><a class="btn acc" href="#perfil">Activar gratis</a></div>';
+  }
+
+  /* ================= Catálogo de series sin clave (TVmaze) ================= */
+  // Estrenos de episodios en plataformas de streaming de los últimos días: sirve para "lo nuevo en Netflix", etc.
+  var fresh = null;
+  function freshShows() {
+    if (fresh) return fresh;
+    if (snapReady) return (fresh = snapReady.then(function (d) {
+      return d.shows.filter(function (x) { return x.fresh; }).sort(function (a, b) { return b.weight - a.weight || b.eps - a.eps; }).map(fromSnap);
+    }));
+    var days = [0, -1, -2, -3];
+    fresh = Promise.all(days.map(function (d) {
+      return tvm('/schedule/web?date=' + ymd(d)).catch(function () { return []; });
+    })).then(function (lists) {
+      var map = {};
+      lists.forEach(function (eps, di) {
+        eps.forEach(function (ep) {
+          var sh = ep._embedded && ep._embedded.show;
+          if (!sh || !sh.image) return;
+          var it = map[sh.id];
+          if (!it) { it = map[sh.id] = fromTvm(sh); it.eps = 0; it.today = false; it.genres = sh.genres || []; it.lang = sh.language; }
+          it.eps++;
+          if (di === 0) it.today = true;
+        });
+      });
+      var all = []; for (var k in map) all.push(map[k]);
+      all.sort(function (a, b) { return b.w - a.w || b.eps - a.eps; });
+      if (!all.length) { fresh = null; throw new Error('empty'); }
+      return all;
+    }, function (e) { fresh = null; throw e; });
+    return fresh;
+  }
+  function backdrop(it) {
+    if (it.s !== 'tvm') return Promise.resolve(it.back);
+    if (snapReady) return snapReady.then(function (d) { return d.bg[it.id] || ''; });
+    return tvm('/shows/' + it.id + '/images').then(function (imgs) {
+      var bg = imgs.filter(function (x) { return x.type === 'background'; })[0] || imgs.filter(function (x) { return x.type === 'banner'; })[0];
+      return bg ? (bg.resolutions.original || bg.resolutions.medium).url : '';
+    }).catch(function () { return ''; });
+  }
+
+  /* ================= Proveedores TMDB ================= */
+  var providers = null;
+  function loadProviders() {
+    if (!S.key) return Promise.resolve([]);
+    if (providers) return Promise.resolve(providers);
+    return tmdb('/watch/providers/movie', { watch_region: S.region }).then(function (d) {
+      providers = (d.results || []).sort(function (a, b) {
+        var pa = a.display_priorities && a.display_priorities[S.region], pb = b.display_priorities && b.display_priorities[S.region];
+        return (pa == null ? a.display_priority : pa) - (pb == null ? b.display_priority : pb);
+      });
+      return providers;
+    });
+  }
+  // proveedores TMDB que corresponden a las apps que el usuario tiene
+  function myProviders() {
+    var out = [], seen = {};
+    (providers || []).forEach(function (p) {
+      var a = appFor(p.provider_name);
+      if (a && owns(a.id) && !seen[a.id] && !/ads|channel|kids|basic|standard/i.test(p.provider_name)) { seen[a.id] = 1; out.push({ p: p, a: a }); }
+    });
+    return out;
+  }
+
+  /* ================= Router ================= */
+  var token = 0;
+  var ALIAS = { peliculas: 'explorar', series: 'explorar', gratis: 'explorar', ajustes: 'perfil' };
+  function current() { var h = (location.hash || '#inicio').slice(1) || 'inicio'; return ALIAS[h] || h; }
+  function drawNav() {
+    var h = current();
+    var html = TABS.map(function (t) { return '<a href="#' + t[0] + '"' + (h === t[0] ? ' class="on" aria-current="page"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></a>'; }).join('');
+    document.getElementById('nav').innerHTML = html;
+    document.getElementById('tabs').innerHTML = html;
+    var av = document.getElementById('avatar'); av.textContent = initials(prof().name); av.style.background = prof().color;
+  }
+  function route() {
+    if (!S.onb) { onboarding(); return; }
+    var h = current(), raw = (location.hash || '').slice(1);
+    if (raw === 'peliculas') ex.t = 'movie'; else if (raw === 'series') ex.t = 'tv'; else if (raw === 'gratis') ex.free = true;
+    drawNav();
+    if (h !== 'en-vivo') stopLive();
+    var v = VIEWS[h] || VIEWS.inicio, my = ++token;
+    $view.innerHTML = v.skel === false ? '' : skeleton(h === 'inicio');
+    window.scrollTo(0, 0);
+    Promise.resolve().then(v).then(function (html) {
+      if (my !== token) return;
+      $view.innerHTML = html;
+      if (v.after) v.after();
+      startHero();
+    }).catch(function (e) { if (my === token) $view.innerHTML = errBox(e); });
+  }
+
+  var VIEWS = {};
+
+  /* ---------- Inicio ---------- */
+  VIEWS.inicio = function () {
+    var p = S.key ? homeTmdb() : homeTvm();
+    return p.then(function (o) {
+      var feat = filmItem(FILMS[0]); feat.ov = FILMS[0].tag + ' ' + FILMS[0].ov;
+      var html = heroHTML([feat].concat(o.hero || []).slice(0, 6));
+      var apps = APPS.filter(function (a) { return owns(a.id); });
+      var recent = myRecent().map(fixOld);
+      var last = S.lastCh != null && CHANNELS[S.lastCh];
+      html += continueRow();
+      if (apps.length) html += '<section class="row"><div class="rh"><h2>Mis apps</h2><a href="#perfil">Editar</a></div><div class="tiles">' + apps.map(appTile).join('') + '</div></section>';
+      html += '<section class="row"><div class="rh"><h2>En vivo ahora</h2><a href="#en-vivo">Ver canales</a></div><div class="tiles">' +
+        (last ? liveTile(S.lastCh, true) : '') + CHANNELS.map(function (c, i) { return i === S.lastCh ? '' : liveTile(i); }).join('') + '</div></section>';
+      html += row('Películas completas en Kinora', filmsOf('kin').map(filmItem), { note: 'Gratis · sin anuncios', card: { badge: 'Kinora' } });
+      html += row('Cortos animados de Blender Studio', filmsOf('bs').map(filmItem), { note: 'Gratis · se ven aquí', card: { wide: true } });
+      html += row('Clásicos del cine, completos', filmsOf('ia').map(filmItem), { note: 'Dominio público · gratis' });
+      if (recent.length) html += row('Seguir explorando', recent);
+      html += o.rows;
+      var l = myList();
+      if (l.length) html += row('Mi lista', l.map(fixOld), { more: '#mi-lista' });
+      if (!S.key && !SNAP) html += unlockBanner();
+      return html;
+    });
+  };
+  function continueRow() {
+    var items = playable().filter(function (f) { var p = progOf(f.id); return p && p.t > 20 && p.t / p.d < 0.95; })
+      .sort(function (a, b) { return myProg()[b.id].at - myProg()[a.id].at; }).map(filmItem);
+    return row('Seguir viendo', items, { card: { wide: true } });
+  }
+  function liveTile(i, cont) {
+    var c = CHANNELS[i];
+    return '<button class="tile" data-act="golive" data-i="' + i + '" style="background:' + c.c + '"><span class="dot"></span>' + (cont ? '<small>Continuar</small>' : '') + '<span>' + esc(c.n) + '</span></button>';
+  }
+  function homeTvm() {
+    return freshShows().then(function (all) {
+      var pool = SNAP ? all.filter(function (x) { return SNAP.bg[x.id]; }) : all;
+      var hero = pool.filter(function (x) { var a = appFor(x.plat); return a && owns(a.id); }).slice(0, 5);
+      if (hero.length < 3) hero = pool.slice(0, 5);
+      var rows = row(SNAP ? 'Estrenos de esta semana' : 'Estrenos de hoy en streaming', all.filter(function (x) { return x.today; }).slice(0, 20), { card: { badge: 'Nuevo' } });
+      var groups = {};
+      all.forEach(function (x) { var a = appFor(x.plat); if (a) (groups[a.id] = groups[a.id] || []).push(x); });
+      APPS.forEach(function (a) { if (owns(a.id) && groups[a.id] && groups[a.id].length > 1) rows += row('Nuevo en ' + a.n, groups[a.id], { icon: platBadge(a), card: { noplat: true } }); });
+      rows += row('Lo más visto esta semana', all.slice(5, 25));
+      if (SNAP) rows += row('Las favoritas de todos', SNAP.popular.map(function (id) { return SNAP.byId[id]; }).filter(Boolean).map(fromSnap));
+      return Promise.all(hero.map(backdrop)).then(function (bgs) {
+        hero.forEach(function (h, i) { h.back = bgs[i] || (h.poster || '').replace('medium_portrait', 'original_untouched'); });
+        return { hero: hero, rows: rows };
+      });
+    });
+  }
+  function homeTmdb() {
+    return loadProviders().then(function () {
+      var mine = myProviders().slice(0, 6);
+      var jobs = [tmdb('/trending/all/day'), discover('movie', { with_watch_monetization_types: 'free|ads' }), tmdb('/movie/popular', { region: S.region }), tmdb('/tv/popular'), freshShows().catch(function () { return []; })];
+      mine.forEach(function (m) {
+        jobs.push(Promise.all([discover('movie', { with_watch_providers: m.p.provider_id }, m.p.provider_name), discover('tv', { with_watch_providers: m.p.provider_id }, m.p.provider_name)]).then(function (r) { return mix(r[0], r[1]); }));
+      });
+      return Promise.all(jobs).then(function (r) {
+        var trend = (r[0].results || []).filter(function (x) { return x.media_type !== 'person' && x.backdrop_path; }).map(function (x) { return fromTmdb(x); });
+        var hero = trend.slice(0, 5);
+        return Promise.all(hero.map(function (h) { return bestProvider(h).catch(function () { return null; }); })).then(function (best) {
+          hero.forEach(function (h, i) { if (best[i]) h.plat = best[i].provider_name; });
+          var rows = row('Tendencias de hoy', trend.slice(5));
+          mine.forEach(function (m, i) { rows += row('En ' + m.a.n, r[5 + i], { icon: platBadge(m.a), card: { noplat: true } }); });
+          rows += row('Estrenos de esta semana en streaming', (r[4] || []).filter(function (x) { return x.today; }).slice(0, 20), { card: { badge: 'Nuevo' } });
+          rows += row('Películas gratis', r[1]);
+          rows += row('Películas populares', (r[2].results || []).map(function (x) { return fromTmdb(x, 'movie'); }), { more: '#peliculas' });
+          rows += row('Series populares', (r[3].results || []).map(function (x) { return fromTmdb(x, 'tv'); }), { more: '#series' });
+          return { hero: hero, rows: rows };
+        });
+      });
+    });
+  }
+  function discover(t, extra, plat) {
+    var p = { sort_by: 'popularity.desc', watch_region: S.region, include_adult: 'false' };
+    for (var k in extra) p[k] = extra[k];
+    return tmdb('/discover/' + t, p).then(function (d) { return (d.results || []).map(function (x) { return fromTmdb(x, t, plat); }); });
+  }
+  function mix(a, b) { var o = []; for (var i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) o.push(a[i]); if (b[i]) o.push(b[i]); } return o; }
+  function bestProvider(it) {
+    return tmdb('/' + it.t + '/' + it.id + '/watch/providers', { language: '' }).then(function (d) {
+      var wp = (d.results || {})[S.region] || {}, all = (wp.flatrate || []).concat(wp.free || [], wp.ads || []);
+      for (var i = 0; i < all.length; i++) { var a = appFor(all[i].provider_name); if (a && owns(a.id)) return all[i]; }
+      return all[0] || null;
+    });
+  }
+
+  /* hero carrusel */
+  var heroTimer = null;
+  function heroHTML(list) {
+    if (!list || !list.length) return '';
+    var slides = list.map(function (h, i) {
+      var a = appFor(h.plat);
+      if (h.s === 'kin') {
+        var pg = progOf(h.id), res = pg && pg.t > 20 && pg.t / pg.d < 0.95;
+        return '<div class="slide" role="group" aria-roledescription="destacado" aria-label="' + (i + 1) + ' de ' + list.length + '" style="background-image:' + bgUrl(h) + '"><div>' +
+          '<span class="kicker"><span class="orig">KINORA</span><span>Película · ' + esc(h.y) + ' · ' + fmtMin(filmById(h.id).dur) + '</span></span>' +
+          '<h1>' + esc(h.title) + '</h1><p>' + esc(h.ov) + '</p>' +
+          '<div class="acts"><button class="btn main" data-act="playfilm" data-id="' + h.id + '">' + ic('play') + (res ? 'Continuar' : 'Reproducir') + '</button><button class="btn ghost" data-s="kin" data-id="' + h.id + '" data-t="movie">Más info</button></div></div></div>';
+      }
+      var cta = a ? '<a class="btn main" href="' + esc(openUrl(a, h.title)) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver en ' + esc(a.n) + '</a>'
+        : '<button class="btn main" data-s="' + h.s + '" data-id="' + h.id + '" data-t="' + h.t + '">' + ic('play') + 'Dónde ver</button>';
+      return '<div class="slide" role="group" aria-roledescription="destacado" aria-label="' + (i + 1) + ' de ' + list.length + '" style="background-image:url(\'' + esc(h.back || h.poster) + '\')"><div>' +
+        '<span class="kicker">' + (a ? platBadge(a, a.n) : '') + '<span>' + (h.t === 'tv' ? 'Serie' : 'Película') + (h.y ? ' · ' + h.y : '') + '</span></span>' +
+        '<h1>' + esc(h.title) + '</h1>' + (h.ov ? '<p>' + esc(h.ov) + '</p>' : '') +
+        '<div class="acts">' + cta + '<button class="btn ghost" data-s="' + h.s + '" data-id="' + h.id + '" data-t="' + h.t + '">Más info</button></div></div></div>';
+    }).join('');
+    return '<section class="hero"><div class="slides" id="slides">' + slides + '</div>' +
+      (list.length > 1 ? '<div class="dots">' + list.map(function (h, i) { return '<button data-act="dot" data-i="' + i + '" aria-label="Destacado ' + (i + 1) + '"' + (i ? '' : ' class="on"') + '></button>'; }).join('') + '</div>' : '') + '</section>';
+  }
+  function startHero() {
+    clearInterval(heroTimer);
+    var s = document.getElementById('slides');
+    if (!s || s.children.length < 2) return;
+    var dots = document.querySelectorAll('.dots button'), paused = false;
+    function idx() { return Math.round(s.scrollLeft / s.clientWidth); }
+    s.addEventListener('scroll', function () { var i = idx(); for (var k = 0; k < dots.length; k++) dots[k].classList.toggle('on', k === i); }, { passive: true });
+    ['pointerdown', 'focusin', 'touchstart'].forEach(function (ev) { s.addEventListener(ev, function () { paused = true; }, { passive: true }); });
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    heroTimer = setInterval(function () {
+      if (paused || !document.body.contains(s) || !$layer.hidden) return;
+      var n = (idx() + 1) % s.children.length;
+      s.scrollTo({ left: n * s.clientWidth, behavior: 'smooth' });
+    }, 7000);
+  }
+
+  /* ---------- Explorar ---------- */
+  var ex = { t: 'tv', g: '', mine: true, page: 1, plat: '', free: false };
+  VIEWS.explorar = function () {
+    var seg = '<div class="seg" role="tablist"><button role="tab" data-act="ext" data-t="tv"' + (ex.t === 'tv' ? ' class="on" aria-selected="true"' : '') + '>Series</button><button role="tab" data-act="ext" data-t="movie"' + (ex.t === 'movie' ? ' class="on" aria-selected="true"' : '') + '>Películas</button></div>';
+    var free = APPS.filter(function (a) { return a.free; });
+    var freeRow = '<section class="row"><div class="rh"><h2>Apps gratis y legales</h2></div><div class="tiles">' + free.map(appTile).join('') + '</div></section>';
+    if (!S.key) {
+      if (ex.t === 'movie') return '<div class="head"><h1>Explorar</h1></div>' + seg + filmsGrid() + (SNAP ? '<p class="note pad" style="margin-top:18px">Las películas de Netflix, Disney+ y demás, con «dónde ver», se activan en la versión instalable.</p>' : '') + (SNAP ? '' : empty('film', 'Las películas necesitan tu clave gratuita', 'TMDB nos da el catálogo de películas y en qué app está cada una en tu país. Toma 2 minutos.', '<a class="btn acc" href="#perfil">Activar películas</a>')) + freeRow;
+      return freshShows().then(function (all) {
+        if (SNAP) { var seen = {}; all.forEach(function (x) { seen[x.id] = 1; }); all = all.concat(SNAP.shows.filter(function (x) { return !seen[x.id]; }).sort(function (a, b) { return b.weight - a.weight; }).map(fromSnap)); }
+        var plats = [];
+        all.forEach(function (x) { var a = appFor(x.plat); if (a && plats.indexOf(a) < 0) plats.push(a); });
+        plats.sort(function (a, b) { return owns(b.id) - owns(a.id); });
+        var list = all.filter(function (x) { var a = appFor(x.plat); return !ex.plat || (a && a.id === ex.plat); });
+        return '<div class="head"><h1>Explorar</h1><p>' + (SNAP ? 'Series nuevas y favoritas, por plataforma.' : 'Series con episodios nuevos esta semana en las plataformas de streaming.') + '</p></div>' + seg +
+          '<div class="chips"><button class="chip' + (!ex.plat ? ' on' : '') + '" data-act="explat" data-p="">Todas</button>' +
+          plats.map(function (a) { return '<button class="chip' + (ex.plat === a.id ? ' on' : '') + '" data-act="explat" data-p="' + a.id + '">' + esc(a.n) + (owns(a.id) ? ' ✓' : '') + '</button>'; }).join('') + '</div>' +
+          '<div class="grid">' + list.map(function (x) { return card(x); }).join('') + '</div>' + freeRow + (SNAP ? '' : unlockBanner());
+      });
+    }
+    return Promise.all([tmdb('/genre/' + ex.t + '/list'), loadProviders()]).then(function (r) {
+      var genres = r[0].genres || [], has = myProviders().length;
+      var chips = (has ? '<button class="chip' + (ex.mine ? ' on' : '') + '" data-act="exmine">' + (ex.mine ? '✓ ' : '') + 'En mis apps</button>' : '') +
+        '<button class="chip' + (ex.free ? ' on' : '') + '" data-act="exfree">' + (ex.free ? '✓ ' : '') + 'Gratis</button>' +
+        '<button class="chip' + (!ex.g ? ' on' : '') + '" data-act="exg" data-g="">Todos los géneros</button>' +
+        genres.map(function (g) { return '<button class="chip' + (String(ex.g) === String(g.id) ? ' on' : '') + '" data-act="exg" data-g="' + g.id + '">' + esc(g.name) + '</button>'; }).join('');
+      return '<div class="head"><h1>Explorar</h1></div>' + seg + (ex.t === 'movie' ? filmsGrid() + '<div class="rh" style="margin-top:26px"><h2>Más películas para ver en tus apps</h2></div>' : '') + '<div class="chips">' + chips + '</div><div class="grid" id="grid"></div><div id="more" style="height:60px"></div>' + (ex.free ? freeRow : '');
+    });
+  };
+  VIEWS.explorar.after = function () {
+    if (!S.key || ex.t === 'movie' && !S.key) return;
+    if (!document.getElementById('grid')) return;
+    ex.page = 1; fillGrid(false);
+    var m = document.getElementById('more');
+    if (m && window.IntersectionObserver) {
+      var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting && !ex.busy && ex.page < 20 && document.body.contains(m)) { ex.page++; fillGrid(true); } }, { rootMargin: '600px' });
+      io.observe(m);
+    }
+  };
+  function filmsGrid() {
+    function sec(col, h, note) {
+      var l = filmsOf(col); if (!l.length) return '';
+      return '<section class="row"><div class="rh"><h2>' + h + '</h2><small>' + note + '</small></div><div class="grid" style="padding-top:4px">' + l.map(function (f) { return card(filmItem(f)); }).join('') + '</div></section>';
+    }
+    return sec('kin', '<span class="orig">KINORA</span>&nbsp;Míralas aquí, completas', 'Gratis · sin anuncios') +
+      sec('bs', 'Cortos de Blender Studio', 'Gratis · se ven aquí') + sec('ia', 'Clásicos del cine', 'Dominio público · gratis');
+  }
+  function fillGrid(append) {
+    var extra = { page: ex.page };
+    if (ex.g) extra.with_genres = ex.g;
+    var mine = myProviders();
+    if (ex.free) extra.with_watch_monetization_types = 'free|ads';
+    else if (ex.mine && mine.length) { extra.with_watch_providers = mine.map(function (m) { return m.p.provider_id; }).join('|'); extra.with_watch_monetization_types = 'flatrate|free|ads'; }
+    ex.busy = true;
+    return discover(ex.t, extra).then(function (items) {
+      ex.busy = false;
+      var g = document.getElementById('grid'); if (!g) return;
+      if (!append && !items.length) { g.outerHTML = empty('compass', 'Nada por aquí', 'Prueba con otro género o quita un filtro.'); return; }
+      g.insertAdjacentHTML('beforeend', items.map(function (x) { return card(x); }).join(''));
+    }).catch(function (e) { ex.busy = false; var g = document.getElementById('grid'); if (g && !append) g.outerHTML = errBox(e); });
+  }
+
+  /* ---------- Buscar ---------- */
+  var lastQ = '';
+  VIEWS.buscar = function () {
+    return '<div class="search"><label class="sbox">' + ic('search') + '<span class="sr">Buscar</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="' + (S.key ? 'Películas, series, actores…' : 'Busca una serie…') + '" value="' + esc(lastQ) + '"><button type="button" data-act="clearq" aria-label="Borrar">' + ic('x') + '</button></label></div><div id="results"></div>';
+  };
+  VIEWS.buscar.skel = false;
+  VIEWS.buscar.after = function () {
+    var q = document.getElementById('q'), timer;
+    if (!('ontouchstart' in window)) q.focus();
+    function idle() {
+      var out = document.getElementById('results');
+      var rec = S.searches.length ? '<section class="row"><div class="rh"><h2>Búsquedas recientes</h2><a href="#" data-act="clearrec">Borrar</a></div><div class="chips" style="padding-top:0">' + S.searches.map(function (s) { return '<button class="chip" data-act="rec" data-q="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div></section>' : '';
+      out.innerHTML = rec + '<section class="row"><div class="rh"><h2>Abre tus apps</h2></div><div class="tiles">' + APPS.filter(function (a) { return owns(a.id); }).map(appTile).join('') + '</div></section>' +
+        (S.key || SNAP ? '' : '<p class="note pad">Sin clave de TMDB se buscan series. <a href="#perfil">Activa películas</a>.</p>');
+    }
+    function go(commit) {
+      lastQ = q.value.trim();
+      var out = document.getElementById('results');
+      if (!lastQ) { idle(); return; }
+      if (commit) { S.searches = [lastQ].concat(S.searches.filter(function (s) { return s.toLowerCase() !== lastQ.toLowerCase(); })).slice(0, 8); save(); }
+      var job = S.key ? tmdb('/search/multi', { query: lastQ, include_adult: 'false' }).then(function (d) {
+        var people = [], items = [];
+        (d.results || []).forEach(function (x) {
+          if (x.media_type === 'person') (x.known_for || []).forEach(function (k) { people.push(fromTmdb(k)); });
+          else items.push(fromTmdb(x));
+        });
+        return { items: items, people: people };
+      }) : snapReady ? snapReady.then(function (d) { return { items: snapSearch(d, lastQ), people: [] }; }) : tvm('/search/shows?q=' + encodeURIComponent(lastQ)).then(function (d) { return { items: d.map(function (x) { return fromTvm(x.show); }), people: [] }; });
+      var asked = lastQ, fq = fold(lastQ);
+      var own = playable().filter(function (f) { return fold(f.title + ' ' + (f.orig || '') + ' ' + f.dir + ' ' + f.g.join(' ') + ' pelicula').indexOf(fq) >= 0; }).map(filmItem);
+      job = job.then(function (r) { r.items = own.concat(r.items); return r; }, function (e) { if (own.length) return { items: own, people: [] }; throw e; });
+      job.then(function (r) {
+        if (asked !== lastQ) return;
+        out.innerHTML = r.items.length ? '<div class="grid" style="padding-top:14px">' + r.items.map(function (x) { return card(x); }).join('') + '</div>' + row('De las personas que buscaste', r.people)
+          : empty('search', 'Sin resultados', 'No encontramos «' + esc(asked) + '». Revisa cómo se escribe o prueba con el título original.');
+      }).catch(function (e) { out.innerHTML = errBox(e); });
+    }
+    q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { go(false); }, 300); });
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); go(true); q.blur(); } });
+    q.addEventListener('blur', function () { if (q.value.trim()) go(true); });
+    window.kinoraSearch = function (s) { q.value = s; go(true); };
+    lastQ ? go(false) : idle();
+  };
+
+  var ALIASES = { merlina: 'wednesday', 'cien anos': 'hundred years', 'casa de papel': 'money heist', calamar: 'squid game', 'ultimo de nosotros': 'last of us', 'casa del dragon': 'house of the dragon', 'oso': 'the bear', 'tronos': 'game of thrones', 'oficina': 'the office', 'chicos': 'the boys', 'brujo': 'witcher', 'pinguino': 'penguin' };
+  function fold(t) { return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function snapSearch(d, q) {
+    var f = fold(q), alt = null;
+    for (var k in ALIASES) if (f.indexOf(k) >= 0 || (f.length > 3 && k.indexOf(f) === 0)) alt = ALIASES[k];
+    return d.shows.filter(function (x) {
+      var hay = fold(x.name + ' ' + x.plat + ' ' + x.genres.join(' '));
+      return hay.indexOf(f) >= 0 || (alt && hay.indexOf(alt) >= 0);
+    }).sort(function (a, b) { return b.weight - a.weight; }).map(fromSnap);
+  }
+
+  /* ---------- Mi lista ---------- */
+  VIEWS['mi-lista'] = function () {
+    var l = myList().map(fixOld), r = myRecent().map(fixOld);
+    return '<div class="head"><h1>Mi lista</h1><p>De ' + esc(prof().name) + ' · ' + l.length + (l.length === 1 ? ' título' : ' títulos') + '</p></div>' +
+      (l.length ? '<div class="grid" style="padding-top:14px">' + l.map(function (x) { return card(x); }).join('') + '</div>'
+        : empty('bookmark', 'Tu lista está vacía', 'Guarda lo que quieras ver después con el botón «Mi lista» de cada título.', '<a class="btn acc" href="#explorar">Explorar títulos</a>')) +
+      row('Vistos recientemente', r);
+  };
+  VIEWS['mi-lista'].skel = false;
+
+  /* ================= TV en vivo ================= */
+  var extraCh = null, allCh = CHANNELS.slice(), liveG = '', hls = null, playing = -1;
+  function parseM3U(txt) {
+    var out = [], lines = txt.split(/\r?\n/), cur = null;
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i].trim();
+      if (l.indexOf('#EXTINF') === 0) {
+        var g = /group-title="([^"]*)"/.exec(l);
+        cur = { n: l.split(',').slice(1).join(',').replace(/\s*[\[(].*?[\])]/g, '').trim(), g: g ? g[1].split(';')[0] : 'Mis listas', c: COLORS[out.length % COLORS.length] };
+        cur.k = cur.n.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9 ]/g, '').split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
+      } else if (l && l.charAt(0) !== '#' && cur) { if (l.indexOf('https://') === 0) { cur.u = l; out.push(cur); } cur = null; }
+    }
+    return out;
+  }
+  function loadExtra() {
+    if (extraCh) return Promise.resolve(extraCh);
+    return Promise.all(S.m3u.map(function (u) { return fetch(u).then(function (r) { return r.ok ? r.text() : ''; }).then(parseM3U).catch(function () { return []; }); }))
+      .then(function (ls) { extraCh = [].concat.apply([], ls); return extraCh; });
+  }
+  VIEWS['en-vivo'] = function () {
+    return loadExtra().then(function (extra) {
+      allCh = CHANNELS.concat(extra);
+      var groups = [];
+      allCh.forEach(function (c) { if (groups.indexOf(c.g) < 0) groups.push(c.g); });
+      var list = allCh.map(function (c, i) { return i; }).filter(function (i) { return !liveG || allCh[i].g === liveG; });
+      return '<div class="livewrap"><div class="stage" id="stage">' + stageEmpty() + '</div><div>' +
+        '<div class="chips" style="padding-left:0;padding-right:0">' + '<button class="chip' + (!liveG ? ' on' : '') + '" data-act="lg" data-g="">Todos</button>' +
+        groups.map(function (g) { return '<button class="chip' + (g === liveG ? ' on' : '') + '" data-act="lg" data-g="' + esc(g) + '">' + esc(g) + '</button>'; }).join('') + '</div>' +
+        '<div class="chlist">' + list.map(function (i) {
+          var c = allCh[i];
+          return '<button class="ch" data-act="play" data-i="' + i + '" id="ch' + i + '"><span class="lg" style="background:' + esc(c.c) + '">' + esc(c.k || initials(c.n)) + '</span><span class="grow"><b>' + esc(c.n) + '</b><small>' + esc(c.g) + '</small></span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>';
+        }).join('') + '</div>' +
+        '<div class="info"><h3>Caracol, RCN y Canal 1 gratis en HD</h3><p>Se ven por la antena digital (TDT) en tus TVs Samsung y LG: conecta una antena UHF y en el TV ve a Fuente → TV → Búsqueda automática de canales.</p></div>' +
+        '<div class="info"><h3>¿Tienes otra lista de canales?</h3><p>Agrega listas M3U oficiales en <a href="#perfil" style="color:var(--acc2)">Perfil</a>.</p></div></div></div>';
+    });
+  };
+  VIEWS['en-vivo'].after = function () {
+    var want = S.pending != null ? S.pending : null;
+    S.pending = null;
+    if (want != null && allCh[want]) play(want);
+  };
+  function stageEmpty() {
+    return '<video id="vid" playsinline controls hidden></video><div class="ov2" id="ov2"><div>' + ic('tv') + '<h3>Elige un canal</h3><p>Toca un canal de la lista para verlo aquí.</p>' +
+      (S.lastCh != null && CHANNELS[S.lastCh] ? '<button class="btn acc" data-act="play" data-i="' + S.lastCh + '">' + ic('play') + 'Continuar con ' + esc(CHANNELS[S.lastCh].n) + '</button>' : '') + '</div></div>';
+  }
+  function play(i) {
+    var c = allCh[i], st = document.getElementById('stage');
+    if (!c || !st) return;
+    stopLive();
+    playing = i;
+    if (i < CHANNELS.length) { S.lastCh = i; save(); }
+    var marks = document.querySelectorAll('.ch'); for (var k = 0; k < marks.length; k++) marks[k].classList.toggle('on', marks[k].getAttribute('data-i') === String(i));
+    st.innerHTML = '<div class="scr" id="scr"><video id="vid" playsinline controls autoplay></video></div><div class="nowbar"><span class="grow"><b><span class="livepill">EN VIVO</span> ' + esc(c.n) + '</b><small>' + esc(c.g) + '</small></span>' +
+      '<button class="btn round sm" data-act="chstep" data-d="-1" aria-label="Canal anterior">' + ic('prev') + '</button><button class="btn round sm" data-act="chstep" data-d="1" aria-label="Canal siguiente">' + ic('next') + '</button><button class="btn round sm" data-act="fs" aria-label="Pantalla completa">' + ic('full') + '</button></div>';
+    var v = document.getElementById('vid');
+    if (SNAP) {
+      document.getElementById('scr').innerHTML = '<div style="aspect-ratio:16/9"></div><div class="ov2"><div>' + ic('tv') + '<h3>' + esc(c.n) + ' en vivo</h3><p>En esta vista previa el canal se abre en tu navegador. En la versión instalada se ve aquí mismo.</p><a class="btn acc" href="' + esc(c.u) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver ' + esc(c.n) + '</a></div></div>';
+      if (window.innerWidth < 900) window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    function fail() {
+      var scr = document.getElementById('scr');
+      if (playing !== i || !scr || scr.querySelector('.ov2')) return;
+      scr.insertAdjacentHTML('beforeend', '<div class="ov2"><div>' + ic('signal') + '<h3>' + esc(c.n) + ' no está transmitiendo</h3><p>Puede estar fuera del aire o no disponible en tu país.</p><button class="btn acc" data-act="chstep" data-d="1">Probar el siguiente</button></div></div>');
+    }
+    if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = c.u; v.addEventListener('error', fail); }
+    else if (window.Hls && window.Hls.isSupported()) {
+      hls = new window.Hls({ enableWorker: true, lowLatencyMode: true });
+      hls.on(window.Hls.Events.ERROR, function (e, d) { if (d.fatal) fail(); });
+      hls.loadSource(c.u); hls.attachMedia(v);
+    } else fail();
+    var pr = v.play && v.play(); if (pr && pr.catch) pr.catch(function () {});
+    if (window.innerWidth < 900) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function stopLive() {
+    if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+    var v = document.getElementById('vid'); if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} }
+    playing = -1;
+  }
+  function chStep(d) {
+    var vis = Array.prototype.map.call(document.querySelectorAll('.ch'), function (b) { return +b.getAttribute('data-i'); });
+    if (!vis.length) return;
+    var pos = vis.indexOf(playing); pos = pos < 0 ? 0 : (pos + d + vis.length) % vis.length;
+    play(vis[pos]);
+  }
+  window.KinoraChannel = function (d) { if (current() === 'en-vivo' && $layer.hidden) { chStep(d); return true; } return false; };
+
+  /* ================= Detalle ================= */
+  function openLayer(html, cls) {
+    var was = !$layer.hidden;
+    $layer.innerHTML = '<button class="x" data-act="close" aria-label="Cerrar">' + ic('x') + '</button><div class="' + (cls || 'sheet') + '" role="dialog" aria-modal="true">' + html + '</div>';
+    $layer.hidden = false; $layer.scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    if (!was) { pushed = false; try { history.pushState({ layer: 1 }, ''); pushed = true; } catch (e) {} }
+  }
+  var pushed = false;
+  function back() { if (pushed) { pushed = false; history.back(); } else closeLayer(); }
+  function closeLayer() {
+    $layer.hidden = true; $layer.innerHTML = ''; document.body.style.overflow = '';
+    var f = document.querySelector('.kf'); if (f) f.focus({ preventScroll: true });
+  }
+  window.addEventListener('popstate', function () { pushed = false; if (!$layer.hidden) closeLayer(); });
+  window.KinoraBack = function () {
+    if (!$layer.hidden && S.onb) { back(); return true; }
+    var h = current();
+    if (h !== 'inicio') { location.hash = 'inicio'; return true; }
+    return false;
+  };
+
+  function inList(it) { var l = myList(); for (var i = 0; i < l.length; i++) if (String(l[i].id) === String(it.id) && l[i].t === it.t && (l[i].s || 'tmdb') === it.s) return i; return -1; }
+  function toggleList(it) {
+    var l = myList(), i = inList(it);
+    if (i >= 0) l.splice(i, 1); else l.unshift(slim(it));
+    save(); toast(i >= 0 ? 'Quitado de Mi lista' : 'Guardado en Mi lista');
+    return i < 0;
+  }
+  function remember(it) {
+    var r = myRecent();
+    for (var i = r.length - 1; i >= 0; i--) if (String(r[i].id) === String(it.id) && r[i].t === it.t) r.splice(i, 1);
+    r.unshift(slim(it)); if (r.length > 20) r.length = 20; save();
+  }
+
+  var cur = null;
+  function openDetail(s, id, t) {
+    openLayer('<div class="sk" style="aspect-ratio:16/8;border-radius:0"></div><div class="dbody" style="margin-top:20px"><div class="sk" style="height:44px;width:60%"></div><div class="sk" style="height:18px;width:40%;margin-top:14px"></div></div>');
+    var job = s === 'kin' ? Promise.resolve(detailFilm(id)) : s === 'tvm' ? detailTvm(id) : detailTmdb(id, t);
+    job.then(function (html) {
+      if ($layer.hidden) return;
+      $layer.querySelector('[role=dialog]').innerHTML = html;
+      setTimeout(function () { var b = $layer.querySelector('.cta .btn'); if (b && !('ontouchstart' in window)) b.focus(); }, 30);
+    }).catch(function (e) { if (!$layer.hidden) $layer.querySelector('[role=dialog]').innerHTML = '<div style="padding-top:70px">' + errBox(e) + '</div>'; });
+  }
+  function ctaHTML(it, best) {
+    var a = best && appFor(best.name);
+    var main = a ? '<a class="btn main" href="' + esc(openUrl(a, it.title)) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver en ' + esc(a.n) + '</a>'
+      : best && best.link ? '<a class="btn main" href="' + esc(best.link) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver en ' + esc(best.name) + '</a>'
+      : '<a class="btn main" href="' + esc(jw(it.title)) + '" target="_blank" rel="noopener">' + ic('search') + 'Buscar dónde ver</a>';
+    var has = inList(it) >= 0;
+    return '<div class="cta">' + main + (it.trailer ? '<button class="btn" data-act="trailer" data-k="' + esc(it.trailer) + '">' + ic('film') + '<span>Tráiler</span></button>' : '') +
+      '<button class="btn round" data-act="toggle" aria-label="' + (has ? 'Quitar de Mi lista' : 'Guardar en Mi lista') + '">' + ic(has ? 'check' : 'plus') + '</button>' +
+      (navigator.share && !SNAP ? '<button class="btn round" data-act="share" aria-label="Compartir">' + ic('share') + '</button>' : '') + '</div>';
+  }
+  function headHTML(it, back, meta, extra) {
+    return '<div class="dhero" style="background-image:url(\'' + esc(back || it.poster) + '\')"></div><div class="dbody"><div class="dtop">' + (it.poster ? '<img class="pst" alt="" src="' + esc(it.poster) + '">' : '') +
+      '<div><h1>' + esc(it.title) + '</h1><div class="meta">' + meta.join('<span aria-hidden="true">·</span>') + '</div>' + (extra || '') + '</div></div>';
+  }
+  function snapShow(id) {
+    return snapReady.then(function (d) {
+      var x = d.byId[id], de = d.detail[id] || {};
+      if (!x) throw new Error('http404');
+      return { id: x.id, name: x.name, premiered: x.premiered, ended: x.ended, summary: x.summary, rating: { average: x.rating }, genres: x.genres, officialSite: x.site,
+        webChannel: { name: x.plat }, image: { medium: x.poster },
+        _embedded: { cast: (de.cast || []).map(function (c) { return { person: { name: c.name }, character: c.role ? { name: c.role } : null }; }), seasons: de.seasons || [], nextepisode: de.next } };
+    });
+  }
+  function detailFilm(id) {
+    var f = filmById(id); if (!f) throw new Error('http404');
+    var it = filmItem(f); cur = it; remember(it);
+    var pg = progOf(id), res = pg && pg.t > 20 && pg.t / pg.d < 0.95;
+    var meta = ['<span class="orig">' + (f.col === 'kin' ? 'KINORA' : f.col === 'bs' ? 'BLENDER STUDIO' : 'CLÁSICO') + '</span>', f.year, (f.col === 'bs' ? '≈ ' : '') + fmtMin(f.dur), esc(f.age)].concat(f.g.slice(0, 2).map(esc));
+    var bl = f.col === 'kin' ? ['Película completa', f.subs.length ? 'Subtítulos en español' : 'Sin diálogos', 'Sin anuncios']
+      : f.col === 'bs' ? ['HD', 'Se ve aquí', 'Video oficial']
+      : ['Película completa', 'Dominio público', f.g.indexOf('Cine mudo') >= 0 ? 'Cine mudo · intertítulos' : 'Audio en inglés'];
+    var badges = '<div class="badges">' + bl.map(function (b) { return '<span>' + b + '</span>'; }).join('') + '</div>' +
+      (res ? '<div class="resume"><small>Te quedaste en ' + fmtClock(pg.t) + ' · quedan ' + fmtMin(pg.d - pg.t) + '</small><div><i style="width:' + Math.round(pg.t / pg.d * 100) + '%"></i></div></div>' : '');
+    var has = inList(it) >= 0;
+    var cta = '<div class="cta"><button class="btn main" data-act="playfilm" data-id="' + f.id + '">' + ic('play') + (res ? 'Continuar' : 'Reproducir') + '</button>' +
+      (res ? '<button class="btn" data-act="playfilm" data-id="' + f.id + '" data-from="0">Desde el inicio</button>' : '') +
+      '<button class="btn round" data-act="toggle" aria-label="' + (has ? 'Quitar de Mi lista' : 'Guardar en Mi lista') + '">' + ic(has ? 'check' : 'plus') + '</button></div>';
+    return headHTML(it, it.back, meta, badges) + cta +
+      '<div class="dcols"><div><h3>Sinopsis</h3><p class="ov"><b>' + esc(f.tag) + '</b> ' + esc(f.ov) + '</p></div>' +
+      '<div><h3>Ficha</h3>' + ficha(f) + '</div></div></div>' +
+      row(f.col === 'kin' ? 'Más películas en Kinora' : f.col === 'bs' ? 'Más cortos de Blender Studio' : 'Más clásicos', filmsOf(f.col).filter(function (x) { return x.id !== f.id; }).map(filmItem), f.col === 'bs' ? { card: { wide: true } } : null);
+  }
+  function ficha(f) {
+    if (f.col === 'ia') return '<p class="ov" style="font-size:15px">' + (f.orig !== f.title ? 'Título original: ' + esc(f.orig) + '<br>' : '') + 'Dirección: ' + esc(f.dir) + '<br>Año: ' + f.year + '</p>' +
+      '<p class="note" style="margin-top:12px">Película de dominio público. Se reproduce desde el Internet Archive (archive.org), la biblioteca digital sin fines de lucro. Calidad de la época: imagen en definición estándar.</p>';
+    if (f.col === 'bs') return '<p class="ov" style="font-size:15px">Dirección: ' + esc(f.dir) + '<br>Producción: Blender Studio</p>' +
+      '<p class="note" style="margin-top:12px">© Blender Studio · blender.org, licencia Creative Commons Atribución (CC BY). Se reproduce dentro de Kinora con el video oficial del canal de Blender en YouTube; YouTube puede mostrar anuncios.</p>';
+    return '<p class="ov" style="font-size:15px">Dirección: ' + esc(f.dir) + '<br>Producción: Blender Foundation<br>Audio: inglés' + (f.subs.length ? ' · Subtítulos: español, inglés' : '') + '</p>' +
+      '<p class="note" style="margin-top:12px">© Blender Foundation · blender.org. Distribuida con licencia Creative Commons Atribución (CC BY). Se reproduce desde el Internet Archive (archive.org).</p>';
+  }
+  function fmtClock(s) { s = Math.floor(s); var m = Math.floor(s / 60); return m + ':' + ('0' + (s % 60)).slice(-2); }
+
+  /* ---------- Reproducir película propia ---------- */
+  function playFilm(id, from) {
+    var f = filmById(id); if (!f || !window.KinoraPlayer) { toast('El reproductor no está disponible'); return; }
+    var pg = progOf(id);
+    var start = from != null ? from : (pg && pg.t > 20 && pg.t / pg.d < 0.95 ? Math.max(0, pg.t - 3) : 0);
+    var sib = filmsOf(f.col), nf = sib[(sib.indexOf(f) + 1) % sib.length];
+    var nfi = filmItem(nf), done = function () { if ($layer.hidden && current() === 'inicio') route(); else if (!$layer.hidden && cur && cur.s === 'kin') openDetailRefresh(cur.id); };
+    var onTime = function (t, d) { if (!d || !isFinite(d)) return; myProg()[f.id] = { t: t, d: d, at: Date.now() }; save(); };
+    if (f.col === 'bs') { playYT(f, start, onTime, done); return; }
+    if (f.col === 'ia') {
+      window.KinoraPlayer.open({ id: f.id, title: f.title, sub: f.year + ' · ' + f.age + ' · ' + f.g[0], dur: f.dur, src: iaUrl(f), back: filmItem(f).back, subs: [], intro: null, credits: f.dur - 90 },
+        { start: start, next: { title: nf.title, back: nfi.back }, onTime: onTime, onNext: function () { playFilm(nf.id, 0); }, onClose: done });
+      return;
+    }
+    var base = 'media/' + f.id + '/';
+    window.KinoraPlayer.open({
+      id: f.id, title: f.title, sub: f.year + ' · ' + f.age + ' · ' + f.g[0], dur: f.dur, src: iaUrl(f),
+      poster: base + 'poster.jpg', back: base + 'back.jpg', intro: f.intro, credits: f.credits,
+      subs: f.subs.map(function (x) { return { lang: x[0], label: x[1], src: base + 'sub-' + x[0] + '.txt' }; }),
+      thumbs: f.thumbs ? { src: base + 'thumbs.jpg', w: 160, h: f.thumbs, cols: 10, every: 10, count: Math.ceil(f.dur / 10) } : null
+    }, {
+      start: start, preferHls: !!SNAP,
+      next: { title: nf.title, back: nfi.back },
+      onTime: onTime,
+      onNext: function () { playFilm(nf.id, 0); },
+      onClose: done
+    });
+  }
+
+  /* ---------- Reproductor para los videos oficiales de YouTube (Blender Studio y tráileres) ---------- */
+  var ytApi = null;
+  function ytReady() {
+    if (!ytApi) ytApi = new Promise(function (ok, ko) {
+      if (window.YT && window.YT.Player) return ok(window.YT);
+      var prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () { if (prev) prev(); ok(window.YT); };
+      var sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.onerror = function () { ytApi = null; ko(); };
+      document.head.appendChild(sc);
+      setTimeout(function () { if (!(window.YT && window.YT.Player)) { ytApi = null; ko(); } }, 8000);
+    });
+    return ytApi;
+  }
+  function playYT(f, start, onTime, onClose) {
+    var root = document.createElement('div'), timer = 0, pl = null, closed = false;
+    root.className = 'kp ui kyt'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Reproduciendo ' + f.title);
+    root.innerHTML = '<div class="kp-top"><button class="kp-b" data-k="close" aria-label="Volver">' + ic('prev') + '</button><div class="kp-ttl"><b>' + esc(f.title) + '</b><small>' + esc(f.year + ' · ' + COLNAME[f.col]) + '</small></div></div>' +
+      '<div class="kyt-v"><div id="kyt"></div></div><div class="kp-spin" aria-hidden="true"></div>';
+    document.body.appendChild(root); document.body.classList.add('kp-open'); window.KinoraPlayerOpen = true;
+    function tick() { try { var t = pl.getCurrentTime(), d = pl.getDuration(); if (t > 0) onTime(t, d); } catch (e) {} }
+    function close() {
+      if (closed) return; closed = true; clearInterval(timer); if (pl) { tick(); try { pl.destroy(); } catch (e) {} }
+      document.removeEventListener('keydown', key, true); root.remove(); document.body.classList.remove('kp-open'); window.KinoraPlayerOpen = false; onClose();
+    }
+    function key(e) { if (e.key === 'Escape' || e.keyCode === 8 || e.keyCode === 461 || e.keyCode === 10009 || e.key === 'GoBack') { e.preventDefault(); e.stopPropagation(); close(); } }
+    document.addEventListener('keydown', key, true);
+    root.querySelector('[data-k=close]').onclick = close;
+    var vars = { autoplay: 1, start: Math.floor(start || 0), rel: 0, playsinline: 1, modestbranding: 1, hl: 'es', cc_lang_pref: 'es', fs: 1 };
+    ytReady().then(function (YT) {
+      if (closed) return;
+      pl = new YT.Player('kyt', { videoId: f.yt, host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', playerVars: vars, events: {
+        onReady: function (e) { root.classList.add('ok'); try { e.target.playVideo(); } catch (x) {} timer = setInterval(tick, 5000); },
+        onStateChange: function (e) { if (e.data === 0) { tick(); toast('Terminó «' + f.title + '»'); } }
+      } });
+    }, function () {
+      if (closed) return; root.classList.add('ok');
+      root.querySelector('#kyt').outerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(f.yt) + '?autoplay=1&rel=0&playsinline=1&start=' + vars.start + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="' + esc(f.title) + '"></iframe>';
+    });
+  }
+  function openDetailRefresh(id) { var d = $layer.querySelector('[role=dialog]'); if (d) { d.innerHTML = detailFilm(id); } }
+
+  function detailTvm(id) {
+    return Promise.all([snapReady ? snapShow(id) : tvm('/shows/' + id + '?embed[]=cast&embed[]=seasons&embed[]=nextepisode'), backdrop({ s: 'tvm', id: id })]).then(function (r) {
+      var d = r[0], it = fromTvm(d), emb = d._embedded || {};
+      if (d.image) it.poster = d.image.medium;
+      cur = it; remember(it);
+      var a = appFor(it.plat), meta = [];
+      if (it.r) meta.push('<span class="star">★ ' + it.r.toFixed(1) + '</span>');
+      if (it.y) meta.push(it.y + (d.ended ? '–' + year(d.ended) : ''));
+      if (emb.seasons) meta.push(emb.seasons.length + (emb.seasons.length === 1 ? ' temporada' : ' temporadas'));
+      (d.genres || []).slice(0, 2).forEach(function (g) { meta.push(esc(g)); });
+      if (emb.nextepisode && emb.nextepisode.airdate < ymd(0)) emb.nextepisode = null;
+      var nx = emb.nextepisode ? '<div class="next">' + ic('signal').replace('<svg', '<svg width="18" height="18"') + 'Nuevo episodio ' + esc(fmtDay(emb.nextepisode.airdate)) + ' · T' + emb.nextepisode.season + ' E' + emb.nextepisode.number + '</div>' : '';
+      var best = it.plat ? { name: it.plat, link: d.officialSite } : null;
+      var cast = (emb.cast || []).slice(0, 14).map(function (c) { return { name: c.person.name, role: c.character && c.character.name, img: c.person.image && c.person.image.medium }; });
+      var seasons = (emb.seasons || []).filter(function (x) { return x.number; });
+      return headHTML(it, r[1], meta, nx) + ctaHTML(it, best) +
+        '<div class="dcols"><div><h3>Sinopsis</h3>' + (it.ov ? '<p class="ov" lang="en">' + esc(it.ov) + '</p><span class="lang">Sinopsis en inglés' + (S.key || SNAP ? '' : ' · <a href="#perfil" data-act="close">Actívala en español</a>') + '</span>' : '<p class="note">Sin sinopsis.</p>') +
+        castHTML(cast) + (seasons.length ? '<h3 style="margin-top:24px">Temporadas</h3><div class="seasons">' + seasons.map(function (x) { return '<span>T' + x.number + (x.episodeOrder ? ' <small>· ' + x.episodeOrder + ' ep</small>' : '') + '</span>'; }).join('') + '</div>' : '') + '</div>' +
+        '<div><h3>Dónde ver</h3><div class="prov">' + (a ? '<div class="pgroup"><small>' + (owns(a.id) ? 'En tus apps' : 'Disponible en') + '</small><div class="plist">' + provBtn(a.n, null, a, owns(a.id), it.title) + '</div></div>'
+          : it.plat ? '<div class="pgroup"><small>Canal original</small><div class="plist"><span class="pbtn"><i style="background:#444">' + esc(initials(it.plat)) + '</i>' + esc(it.plat) + '</span></div></div>' : '') +
+        '<p class="note">La disponibilidad cambia por país. <a href="' + esc(jw(it.title)) + '" target="_blank" rel="noopener">Ver todas las opciones en JustWatch</a></p></div></div></div></div>';
+    });
+  }
+  function detailTmdb(id, t) {
+    return Promise.all([
+      tmdb('/' + t + '/' + id, { append_to_response: 'videos,credits,recommendations', include_video_language: 'es,en,null' }),
+      tmdb('/' + t + '/' + id + '/watch/providers', { language: '' }),
+      loadProviders()
+    ]).then(function (r) {
+      var d = r[0], wp = (r[1].results || {})[S.region] || {};
+      var it = fromTmdb(d, t); cur = it; remember(it);
+      var vids = ((d.videos && d.videos.results) || []).filter(function (v) { return v.site === 'YouTube' && /Trailer|Teaser/.test(v.type); });
+      vids.sort(function (a, b) { return (b.iso_639_1 === 'es') - (a.iso_639_1 === 'es'); });
+      if (vids[0]) it.trailer = vids[0].key;
+      var meta = [];
+      if (d.vote_average) meta.push('<span class="star">★ ' + d.vote_average.toFixed(1) + '</span>');
+      if (it.y) meta.push(it.y);
+      if (t === 'movie' && d.runtime) meta.push(Math.floor(d.runtime / 60) + ' h ' + (d.runtime % 60) + ' min');
+      if (t === 'tv' && d.number_of_seasons) meta.push(d.number_of_seasons + (d.number_of_seasons === 1 ? ' temporada' : ' temporadas'));
+      (d.genres || []).slice(0, 2).forEach(function (g) { meta.push(esc(g.name)); });
+      var incl = (wp.flatrate || []).concat(wp.free || [], wp.ads || []), best = null;
+      for (var i = 0; i < incl.length && !best; i++) { var a = appFor(incl[i].provider_name); if (a && owns(a.id)) best = incl[i]; }
+      best = best || incl[0];
+      var cast = ((d.credits && d.credits.cast) || []).slice(0, 14).map(function (c) { return { name: c.name, role: c.character, img: c.profile_path && IMG + 'w185' + c.profile_path }; });
+      return headHTML(it, it.back, meta) + ctaHTML(it, best ? { name: best.provider_name, link: wp.link } : null) +
+        '<div class="dcols"><div><h3>Sinopsis</h3><p class="ov">' + (esc(d.overview) || '<span class="note">Sin sinopsis en español.</span>') + '</p>' + castHTML(cast) + '</div>' +
+        '<div><h3>Dónde ver en ' + esc(regionName()) + '</h3>' + provHTML(wp, it.title) + '</div></div></div>' +
+        row('Si te gustó, mira también', ((d.recommendations && d.recommendations.results) || []).map(function (x) { return fromTmdb(x, t); }));
+    });
+  }
+  function castHTML(cast) {
+    if (!cast.length) return '';
+    return '<h3 style="margin-top:24px">Reparto</h3><div class="cast">' + cast.map(function (p) {
+      return '<div>' + (p.img ? '<img loading="lazy" alt="" src="' + esc(p.img) + '">' : '<i>' + esc(initials(p.name)) + '</i>') + esc(p.name) + (p.role ? '<span>' + esc(p.role) + '</span>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function provBtn(name, logo, a, mine, title) {
+    var href = a ? openUrl(a, title) : jw(title);
+    return '<a class="pbtn' + (mine ? ' mine' : '') + '" href="' + esc(href) + '" target="_blank" rel="noopener">' + (logo ? '<img alt="" src="' + esc(logo) + '">' : '<i style="background:' + (a ? a.c : '#444') + '">' + esc(a ? a.k : initials(name)) + '</i>') +
+      '<span>' + esc(name) + (mine ? '<em>La tienes</em>' : '') + '</span></a>';
+  }
+  function provHTML(wp, title) {
+    var groups = [['flatrate', 'Incluido en suscripción'], ['free', 'Gratis'], ['ads', 'Gratis con anuncios'], ['rent', 'Alquiler'], ['buy', 'Compra']];
+    var out = '';
+    groups.forEach(function (g) {
+      var ps = (wp[g[0]] || []).slice();
+      if (!ps.length) return;
+      ps.sort(function (x, y) { var ax = appFor(x.provider_name), ay = appFor(y.provider_name); return (ay && owns(ay.id)) - (ax && owns(ax.id)); });
+      out += '<div class="pgroup"><small>' + g[1] + '</small><div class="plist">' + ps.map(function (p) {
+        var a = appFor(p.provider_name);
+        return provBtn(p.provider_name, IMG + 'w92' + p.logo_path, a, !!(a && owns(a.id) && g[0] !== 'rent' && g[0] !== 'buy'), title);
+      }).join('') + '</div></div>';
+    });
+    if (!out) out = '<p class="note">No encontramos dónde está disponible en ' + esc(regionName()) + '.</p>';
+    return '<div class="prov">' + out + '<p class="note"><a href="' + esc(wp.link || jw(title)) + '" target="_blank" rel="noopener">Ver todas las opciones</a> · Datos de JustWatch</p></div>';
+  }
+  function regionName() { for (var i = 0; i < REGIONS.length; i++) if (REGIONS[i][0] === S.region) return REGIONS[i][1]; return S.region; }
+
+  /* ================= Perfil y ajustes ================= */
+  function appsGrid(filter) {
+    return '<div class="apps">' + APPS.filter(filter || function () { return true; }).map(function (a) {
+      return '<button type="button" class="app' + (owns(a.id) ? ' on' : '') + '" data-act="app" data-id="' + a.id + '" aria-pressed="' + owns(a.id) + '" style="background:' + a.c + '">' + (a.free ? '<small>Gratis</small>' : '') + esc(a.n) + '</button>';
+    }).join('') + '</div>';
+  }
+  VIEWS.perfil = function () {
+    return '<div class="head"><h1>Perfil</h1><p>Todo se guarda en este dispositivo.</p></div><div class="form">' +
+      '<div class="box"><h2>¿Quién está viendo?</h2><p>Cada persona tiene su propia lista.</p><div class="profiles">' +
+      S.profiles.map(function (x) { return '<button class="prof' + (x.id === S.cur ? ' on' : '') + '" data-act="prof" data-id="' + esc(x.id) + '"><span class="avatar" style="background:' + esc(x.color) + '">' + esc(initials(x.name)) + '</span>' + esc(x.name) + '</button>'; }).join('') +
+      '<button class="prof add" data-act="addprof"><span class="avatar">＋</span>Agregar</button></div>' +
+      '<form class="field" id="profform" hidden style="margin-top:14px"><input id="profname" placeholder="Nombre" maxlength="20" autocomplete="off"><button class="btn acc">Crear perfil</button></form>' +
+      (S.profiles.length > 1 ? '<p style="margin:12px 0 0"><button class="btn sm ghost" data-act="delprof">Borrar el perfil «' + esc(prof().name) + '»</button></p>' : '') + '</div>' +
+
+      '<div class="box"><h2>Mis apps</h2><p>Toca las que tienes. Las destacamos, abrimos los títulos ahí y aparecen en tu inicio.</p>' + appsGrid() + '</div>' +
+
+      (SNAP ? '' : '<div class="box"><h2>Películas y «dónde ver» en español</h2>' + (S.key ? '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Activado</span>' : '<span class="status">No activado</span>') +
+      '<p>Kinora usa TMDB, la base de datos de cine más grande, gratuita para uso personal.</p>' +
+      (S.key ? '' : '<ol class="steps"><li>Crea una cuenta gratis en <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener" style="color:var(--acc2)">themoviedb.org</a>.</li><li>Entra a <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener" style="color:var(--acc2)">Ajustes → API</a> y pide una clave de tipo «Personal».</li><li>Copia el «Token de acceso de lectura» y pégalo aquí.</li></ol>') +
+      '<form class="field" id="keyform"><input id="keyin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega aquí tu clave de TMDB" value="' + esc(S.key) + '"><button class="btn acc">' + (S.key ? 'Actualizar' : 'Activar') + '</button></form></div>') +
+
+      '<div class="box"><h2>País</h2><p>Define en qué apps aparece cada título.</p><div class="field"><select id="region" aria-label="País">' +
+      REGIONS.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === S.region ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div></div>' +
+
+      '<div class="box"><h2>Compartir con mi familia</h2><p>Copia tu configuración (apps, clave y canales) y pégala en el celular o TV de otra persona. Las listas no se copian.</p>' +
+      '<div class="acts"><button class="btn acc" data-act="export">Copiar configuración</button></div>' +
+      '<form class="field" id="importform" style="margin-top:14px"><input id="importin" placeholder="Pega aquí una configuración" autocomplete="off"><button class="btn">Importar</button></form></div>' +
+
+      '<div class="box"><h2>Listas de canales</h2><p>Agrega listas M3U solo de fuentes oficiales. Sus canales aparecen en «En vivo».</p>' +
+      S.m3u.map(function (u, i) { return '<div class="field" style="margin-bottom:8px"><input readonly value="' + esc(u) + '" aria-label="Lista ' + (i + 1) + '"><button class="btn ghost" data-act="delm3u" data-i="' + i + '">Quitar</button></div>'; }).join('') +
+      '<form class="field" id="m3uform"><input id="m3uin" type="url" placeholder="https://…/lista.m3u" autocomplete="off"><button class="btn">Agregar</button></form></div>' +
+
+      (SNAP ? '<p class="note">Vista previa con el catálogo de esta semana. ' : '<p class="note">') + 'Series: TVmaze. Películas: TMDB (Kinora usa su API pero no está avalado por TMDB). Disponibilidad: JustWatch. Kinora no aloja ni reproduce contenido de pago: abre la app oficial.</p></div>';
+  };
+  VIEWS.perfil.skel = false;
+
+  /* ================= Bienvenida ================= */
+  var onbStep = 1;
+  function onboarding() {
+    drawNav();
+    var pips = '<div class="pips"><i class="on"></i><i' + (onbStep > 1 ? ' class="on"' : '') + '></i></div>';
+    var body = onbStep === 1
+      ? pips + '<h1>Todo lo que ves, <em>en un solo lugar.</em></h1><p>Series, películas y TV en vivo de todas tus apps. Te decimos qué hay nuevo y dónde verlo.</p>' +
+        '<form id="onb1"><label class="sr" for="onbname">Tu nombre</label><div class="field"><input id="onbname" placeholder="¿Cómo te llamas?" maxlength="20" autocomplete="given-name" value="' + esc(S.profiles[0].name === 'Yo' ? '' : S.profiles[0].name) + '"></div><button class="btn acc">Continuar</button></form>'
+      : pips + '<h1>¿Qué apps tienes?</h1><p>Toca las tuyas. Así sabremos dónde abrir cada título. Puedes cambiarlo cuando quieras.</p>' + appsGrid() + '<button class="btn acc" data-act="onbdone">Empezar a ver</button>';
+    openLayer('<div><img src="icons/icon.svg" width="44" height="44" alt="Kinora">' + body + '</div>', 'onb');
+    var x = $layer.querySelector('.x'); if (x) x.remove();
+    var n = document.getElementById('onbname'); if (n && !('ontouchstart' in window)) n.focus();
+  }
+
+  /* ================= Eventos ================= */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act],[data-id][data-t]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    if (!act) { e.preventDefault(); openDetail(el.getAttribute('data-s') || 'tmdb', el.getAttribute('data-id'), el.getAttribute('data-t')); return; }
+    switch (act) {
+      case 'close': if (el.tagName === 'A') { pushed = false; closeLayer(); return; } back(); break;
+      case 'reload': cache = {}; fresh = null; route(); break;
+      case 'dot': var s = document.getElementById('slides'); if (s) s.scrollTo({ left: +el.getAttribute('data-i') * s.clientWidth, behavior: 'smooth' }); break;
+      case 'trailer':
+        var h = $layer.querySelector('.dhero');
+        if (h) h.outerHTML = '<div style="background:#000"><iframe style="width:100%;aspect-ratio:16/9;border:0;display:block" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(el.getAttribute('data-k')) + '?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Tráiler"></iframe></div>';
+        var db = $layer.querySelector('.dbody'); if (db) db.style.marginTop = '20px';
+        $layer.scrollTop = 0; break;
+      case 'toggle': if (cur) { var on = toggleList(cur); el.innerHTML = ic(on ? 'check' : 'plus'); el.setAttribute('aria-label', on ? 'Quitar de Mi lista' : 'Guardar en Mi lista'); } break;
+      case 'share': if (cur && navigator.share) navigator.share({ title: cur.title, text: '¿Vemos «' + cur.title + '»?', url: jw(cur.title) }).catch(function () {}); break;
+      case 'ext': ex.t = el.getAttribute('data-t'); ex.g = ''; route(); break;
+      case 'exg': ex.g = el.getAttribute('data-g'); route(); break;
+      case 'exmine': ex.mine = !ex.mine; ex.free = false; route(); break;
+      case 'exfree': ex.free = !ex.free; route(); break;
+      case 'explat': ex.plat = el.getAttribute('data-p'); route(); break;
+      case 'clearq': var q = document.getElementById('q'); q.value = ''; lastQ = ''; q.focus(); q.dispatchEvent(new Event('input')); break;
+      case 'rec': if (window.kinoraSearch) window.kinoraSearch(el.getAttribute('data-q')); break;
+      case 'clearrec': e.preventDefault(); S.searches = []; save(); route(); break;
+      case 'playfilm': playFilm(el.getAttribute('data-id'), el.hasAttribute('data-from') ? +el.getAttribute('data-from') : null); break;
+      case 'golive': S.pending = +el.getAttribute('data-i'); location.hash = 'en-vivo'; break;
+      case 'lg': liveG = el.getAttribute('data-g'); var keep = playing; route(); if (keep >= 0) S.pending = keep; break;
+      case 'play': play(+el.getAttribute('data-i')); break;
+      case 'chstep': chStep(+el.getAttribute('data-d')); break;
+      case 'fs':
+        var v = document.getElementById('vid');
+        if (v) { if (v.requestFullscreen) v.requestFullscreen().catch(function () {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); }
+        break;
+      case 'app':
+        var id = el.getAttribute('data-id'), i = S.apps.indexOf(id);
+        if (i >= 0) S.apps.splice(i, 1); else S.apps.push(id);
+        save(); el.classList.toggle('on', i < 0); el.setAttribute('aria-pressed', i < 0); break;
+      case 'onbdone': S.onb = 1; save(); pushed = false; closeLayer(); try { history.replaceState(null, '', '#inicio'); } catch (er) {} route(); break;
+      case 'prof': S.cur = el.getAttribute('data-id'); save(); toast('Hola, ' + prof().name); route(); break;
+      case 'addprof': var f = document.getElementById('profform'); f.hidden = false; document.getElementById('profname').focus(); break;
+      case 'delprof':
+        S.profiles = S.profiles.filter(function (x) { return x.id !== S.cur; });
+        delete S.lists[S.cur]; delete S.recent[S.cur]; S.cur = S.profiles[0].id; save(); route(); break;
+      case 'delm3u': S.m3u.splice(+el.getAttribute('data-i'), 1); extraCh = null; save(); route(); break;
+      case 'export':
+        var code = btoa(unescape(encodeURIComponent(JSON.stringify({ k: S.key, r: S.region, a: S.apps, m: S.m3u }))));
+        var shown = function () { var inp = document.getElementById('importin'); inp.value = code; inp.select(); toast('Copia el texto seleccionado'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { toast('Configuración copiada'); }, shown); else shown();
+        break;
+    }
+  });
+  $layer.addEventListener('click', function (e) { if (e.target === $layer && S.onb) back(); });
+
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'region') { S.region = e.target.value; providers = null; cache = {}; save(); toast('País: ' + regionName()); }
+  });
+  document.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target;
+    if (f.id === 'onb1') {
+      var nm = document.getElementById('onbname').value.trim();
+      if (nm) S.profiles[0].name = nm;
+      save(); onbStep = 2; onboarding();
+    } else if (f.id === 'keyform') {
+      var k = document.getElementById('keyin').value.trim().replace(/^Bearer\s+/i, '');
+      if (!k) return;
+      var old = S.key; S.key = k; cache = {}; providers = null;
+      var btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Comprobando…';
+      tmdb('/configuration').then(function () { save(); toast('¡Listo! Películas activadas'); location.hash = 'inicio'; })
+        .catch(function (err) { S.key = old; btn.disabled = false; btn.textContent = 'Activar'; toast(err.message === 'badkey' ? 'Esa clave no es válida' : 'No se pudo comprobar. Revisa tu conexión'); });
+    } else if (f.id === 'profform') {
+      var n = document.getElementById('profname').value.trim(); if (!n) return;
+      var p = { id: 'p' + Date.now(), name: n, color: COLORS[S.profiles.length % COLORS.length] };
+      S.profiles.push(p); S.cur = p.id; save(); route();
+    } else if (f.id === 'm3uform') {
+      var u = document.getElementById('m3uin').value.trim();
+      if (!/^https:\/\//.test(u)) { toast('Usa un enlace que empiece por https://'); return; }
+      S.m3u.push(u); extraCh = null; save(); route();
+    } else if (f.id === 'importform') {
+      try {
+        var d = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('importin').value.trim()))));
+        S.key = d.k || S.key; S.region = d.r || S.region; S.apps = d.a || S.apps; S.m3u = d.m || [];
+        cache = {}; providers = null; extraCh = null; save(); toast('Configuración importada'); location.hash = 'inicio';
+      } catch (err) { toast('Ese código no es válido'); }
+    }
+  });
+
+  window.addEventListener('hashchange', function () { if (!$layer.hidden && S.onb) closeLayer(); route(); });
+  route();
+  try { if (!SNAP_URL && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+})();

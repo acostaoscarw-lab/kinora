@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kinora</title>
+<meta name="description" content="Películas, series y TV en vivo en un solo lugar. Descubre qué ver, en qué app está y mira canales gratis.">
+<meta name="theme-color" content="#110c13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kinora">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://api.tvmaze.com">
+<link rel="preconnect" href="https://static.tvmaze.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#inicio" aria-label="Kinora, inicio"><img src="icons/icon.svg" alt="" width="30" height="30"><span>Kinora</span></a>
+  <nav id="nav" aria-label="Secciones"></nav>
+  <a href="#perfil" class="me" aria-label="Perfil y ajustes"><span id="avatar" class="avatar">?</span></a>
+</header>
+<main id="view" tabindex="-1"></main>
+<nav id="tabs" aria-label="Secciones"></nav>
+<div id="layer" hidden></div>
+<script src="vendor/hls.min.js" defer></script>
+<script src="nav.js" defer></script>
+<script src="player.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

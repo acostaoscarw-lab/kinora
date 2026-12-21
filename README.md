@@ -1,0 +1,83 @@
+# Kinora
+
+Tu centro de películas, series y TV en vivo, al estilo Apple TV: un solo lugar para buscar cualquier título y saber dónde verlo en tus servicios (Netflix, Disney+, HBO Max, Paramount+…), descubrir contenido gratis y legal, y ver canales en vivo gratuitos.
+
+Funciona en PC, iPhone, Android, Samsung, LG, Android TV y Chromecast con Google TV. Es una web app: no hay que compilar nada.
+
+## Qué incluye (versión 1)
+
+- **Bienvenida** en 2 pasos: tu nombre y tus apps.
+- **Inicio**: carrusel destacado con «Ver en Netflix» directo, tendencias, una fila por cada servicio que pagas, «Mis apps» (accesos a Netflix, Disney+, HBO Max, Paramount+, YouTube, Spotify, Win Sports…), películas gratis y populares.
+- **Películas / Series**: por género, con el filtro «Solo mis servicios».
+- **Detalle**: sinopsis, reparto, tráiler, y **dónde ver** en tu país (marca «Lo tienes» en tus servicios y abre la app).
+- **Gratis**: títulos con anuncios o gratuitos (Pluto TV, ViX, Tubi, RTVC Play, Plex, YouTube).
+- **En vivo**: Señal Colombia, Canal Institucional, RCN Más, Red+ Noticias, Blu Radio, Radiónica y La Kalle, más las listas M3U oficiales que agregues.
+- **Perfiles** para la familia, cada uno con su lista.
+- **Control remoto**: se navega con las flechas y el botón Atrás del TV.
+- **Compartir con mi familia**: copia la configuración y pégala en otro dispositivo.
+
+## Funciona al abrirla
+
+Sin configurar nada ya tienes: series nuevas de cada plataforma (TVmaze), en qué app está cada serie, búsqueda de series, TV en vivo, perfiles y Mi lista.
+
+## Películas propias y Kinora Player
+
+Kinora trae 5 películas completas que se ven dentro de la app, gratis y sin anuncios: Sintel, Tears of Steel, Big Buck Bunny, Elephants Dream y Caminandes: Gran Dillama. Se reproducen desde el Internet Archive. Son cine abierto de la Blender Foundation (© Blender Foundation · blender.org), con licencia Creative Commons Atribución, así que se pueden distribuir legalmente.
+
+El reproductor propio (`player.js`) tiene:
+- Calidad adaptable (HLS) cuando el video la ofrece, como en los canales en vivo.
+- Subtítulos en español e inglés, velocidad de 0.5× a 2×.
+- Vista previa en miniatura al adelantar, «Saltar intro» y «A continuación» con cuenta regresiva.
+- «Seguir viendo» por perfil, pantalla completa, imagen en imagen y controles en la pantalla de bloqueo.
+- Gestos en el celular (doble toque a los lados = ±10 s) y control remoto del TV (flechas, OK, Atrás).
+
+En `media/<película>/` solo hay pósters, miniaturas y subtítulos (unos KB): los videos no se guardan aquí.
+
+## 1. Opcional: clave gratuita de TMDB (películas y todo en español)
+
+1. Crea una cuenta en https://www.themoviedb.org
+2. Ve a Ajustes → API → solicita una clave (tipo «Personal»).
+3. Copia el **Token de acceso de lectura de la API** y pégalo en Kinora.
+
+## 2. Publicarla gratis (GitHub Pages)
+
+1. Sube esta carpeta a un repositorio **público** de GitHub (Pages gratis solo funciona en repos públicos; el código no contiene claves).
+2. En el repositorio: Settings → Pages → Source: «Deploy from a branch», rama `main`, carpeta `/ (root)`.
+3. En 1–2 minutos queda en `https://TU-USUARIO.github.io/kinora/`.
+
+## 3. Instalarla en cada dispositivo
+
+| Dispositivo | Cómo |
+|---|---|
+| PC | Abre el enlace en Chrome o Edge → icono «Instalar» en la barra de direcciones. |
+| iPhone | Safari → Compartir → «Agregar a inicio». |
+| Android | Chrome → menú ⋮ → «Instalar app». |
+| Samsung / LG | Abre el navegador del TV (Internet / Web Browser), entra al enlace y guárdalo en favoritos o en el inicio. |
+| Android TV / Chromecast | Abre el enlace en un navegador para TV (por ejemplo TV Bro) o envía la pestaña desde Chrome en el PC con «Transmitir». |
+
+## Límites que conviene saber
+
+- Kinora **no reproduce** el contenido de Netflix, Disney+, HBO Max, etc.: te dice dónde está y abre la app oficial. Ninguna plataforma permite reproducir su catálogo fuera de su app.
+- Los canales nacionales (Caracol, RCN, Canal 1) se ven gratis por **antena TDT** desde la entrada de TV de tus Samsung y LG; una página web no puede leer esa señal.
+- Perfiles, listas y ajustes se guardan en cada dispositivo. Sincronizarlos entre todos requiere una cuenta en la nube (siguiente versión).
+- Algunos canales en vivo pueden estar fuera del aire o bloqueados fuera de Colombia.
+
+## Siguientes pasos posibles
+
+1. Sincronización de perfiles y listas entre dispositivos (Supabase o Firebase, plan gratuito).
+2. App nativa para Android TV / Google TV y Samsung (Tizen) / LG (webOS) para la tienda de cada TV.
+3. Botón «Enviar al TV» (Google Cast) desde el celular.
+4. Guía de programación (EPG) para los canales en vivo.
+
+---
+Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB. Datos de disponibilidad: JustWatch.
+
+### Cine libre dentro de Kinora (versión instalable)
+
+Además de las películas propias, la versión instalable reproduce dentro de la app:
+
+- **Clásicos de dominio público** (25 películas) del Internet Archive (archive.org, colección Feature Films), con el reproductor Kinora.
+- **Cortos de Blender Studio** (11) con el video oficial de su canal de YouTube, dentro de Kinora y guardando por dónde vas.
+- **Tráileres** (con clave TMDB) y **canales en vivo** oficiales.
+
+Ningún video se guarda en este repositorio: las 5 películas propias de Blender también se reproducen desde el Internet Archive, así que el sitio pesa unos 2 MB. `tools/encode-films.sh` queda solo por si algún día quieres alojar tus propios videos.
