@@ -1,15 +1,17 @@
-# Guía de TV de Kinora: cada 6 horas descarga la programación y la publica en la rama «epg».
-# Esa rama guarda un solo archivo y se reemplaza en cada corrida, así que no ocupa espacio que crezca.
-name: Guía de TV
+# Datos de Kinora que se actualizan solos y se publican en la rama «epg»:
+#  - futbol.json: agenda y resultados de fútbol, cada hora (respaldo por si ESPN no responde a la app).
+#  - epg.json: guía de TV, cada 6 horas.
+# Esa rama guarda solo estos archivos y se reemplaza en cada corrida, así que no ocupa espacio que crezca.
+name: Guía de TV y fútbol
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
 concurrency: epg
 jobs:
-  epg:
+  datos:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -17,14 +19,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node tools/epg.mjs
+      - name: Guía de TV (cada 6 horas)
+        run: |
+          git fetch -q origin epg && git show origin/epg:epg.json > epg.json 2>/dev/null || rm -f epg.json
+          if [ ! -s epg.json ] || [ $(( 10#$(date -u +%H) % 6 )) -eq 0 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then node tools/epg.mjs; fi
+      - name: Fútbol
+        run: node tools/futbol.mjs || (git show origin/epg:futbol.json > futbol.json 2>/dev/null || true)
       - name: Publicar en la rama epg
         env:
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          mkdir out && mv epg.json out/ && cd out
+          mkdir out && for f in epg.json futbol.json; do [ -s "$f" ] && mv "$f" out/; done; cd out
           git init -q -b epg
-          git add epg.json
-          git -c user.name="Kinora" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Guía de TV"
+          git add -A
+          git -c user.name="Kinora" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Guía de TV y fútbol"
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" epg

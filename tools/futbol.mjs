@@ -1,0 +1,52 @@
+// Genera futbol.json: partidos de los últimos 8 días y los próximos 30 de los torneos que muestra Kinora (datos públicos de ESPN).
+// La app los pide directo a ESPN para tener marcadores al minuto; este archivo es el respaldo si ese pedido falla.
+// Lo corre GitHub Actions cada hora (ver .github/workflows/epg.yml). Sin dependencias: Node 18+.
+import { writeFileSync } from 'node:fs';
+
+// Mismos torneos que LEAGUES en app.js · only: solo partidos de ese equipo (208 = Selección Colombia)
+const LEAGUES = [['col.1'], ['col.copa'], ['fifa.world'], ['fifa.worldq.conmebol', '208'], ['conmebol.america'], ['fifa.friendly', '208'],
+  ['conmebol.libertadores'], ['conmebol.sudamericana'], ['uefa.champions'], ['uefa.europa'], ['eng.1'], ['esp.1'], ['ita.1'], ['ger.1']];
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+const ym = (d) => d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, '0');
+
+function matchOf(e, lg, only) {
+  const c = (e.competitions || [])[0];
+  if (!c || !c.competitors || c.competitors.length < 2) return null;
+  const side = (ha) => {
+    const t = c.competitors.find((x) => x.homeAway === ha) || c.competitors[ha === 'home' ? 0 : 1];
+    return { id: String(t.team.id), n: t.team.shortDisplayName || t.team.displayName, full: t.team.displayName, logo: t.team.logo || '', g: t.score != null ? String(t.score) : '', win: !!t.winner };
+  };
+  const h = side('home'), a = side('away');
+  if (only && h.id !== only && a.id !== only) return null;
+  const st = (e.status || {}).type || {};
+  return { id: e.id, lg, at: +new Date(e.date), h, a, st: st.state || 'pre', det: st.shortDetail || st.detail || '', name: st.name || '',
+    clock: (e.status || {}).displayClock || '', venue: (c.venue || {}).fullName || '', note: ((c.notes || [])[0] || {}).headline || '' };
+}
+
+const now = new Date(), months = [ym(new Date(now - 8 * 864e5)), ym(now), ym(new Date(+now + 30 * 864e5))].filter((m, i, l) => l.indexOf(m) === i);
+const all = [], seen = new Set();
+let ok = 0;
+for (const [lg, only] of LEAGUES) {
+  for (const m of months) {
+    try {
+      const r = await fetch(`${ESPN}${lg}/scoreboard?dates=${m}&limit=500&lang=es&region=co`);
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json(); ok++;
+      for (const e of d.events || []) {
+        const x = matchOf(e, lg, only);
+        if (x && !seen.has(x.id) && x.at > now - 8 * 864e5 && x.at < +now + 30 * 864e5) { seen.add(x.id); all.push(x); }
+      }
+    } catch (err) { console.error(lg, m, String(err)); }
+  }
+}
+if (!ok) { console.error('ESPN no respondió'); process.exit(1); }
+all.sort((x, y) => x.at - y.at);
+const teams = {}; // para elegir equipos si ESPN no responde a la app
+for (const lg of ['col.1', 'eng.1', 'esp.1', 'ita.1', 'ger.1']) {
+  try {
+    const d = await (await fetch(`${ESPN}${lg}/teams?lang=es&region=co`)).json();
+    teams[lg] = d.sports[0].leagues[0].teams.map(({ team: t }) => ({ id: String(t.id), n: t.shortDisplayName || t.displayName, logo: ((t.logos || [])[0] || {}).href || '' }));
+  } catch (err) { console.error('equipos', lg, String(err)); }
+}
+writeFileSync(new URL('../futbol.json', import.meta.url), JSON.stringify({ got: Math.round(Date.now() / 1000), m: all, teams }));
+console.log(all.length, 'partidos');

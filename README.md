@@ -80,7 +80,16 @@ Cómo funciona: los datos de la familia viven en una sola fila, cuyo id es un c�
 
 ## Guía de TV
 
-`.github/workflows/epg.yml` corre cada 6 horas, ejecuta `tools/epg.mjs` (programación de mi.tv para Señal Colombia, Canal Institucional, Caracol, RCN, Canal 1 y Canal Capital) y publica `epg.json` en la rama `epg`, que se reemplaza en cada corrida para no ocupar espacio. La app la lee desde `raw.githubusercontent.com`. GitHub pausa las tareas programadas de un repositorio sin actividad en 60 días: se reactivan en la pestaña Actions.
+`.github/workflows/epg.yml` corre cada hora; cada 6 horas ejecuta `tools/epg.mjs` (programación de mi.tv para Señal Colombia, Canal Institucional, Caracol, RCN, Canal 1 y Canal Capital) y publica `epg.json` en la rama `epg`, que se reemplaza en cada corrida para no ocupar espacio. La app la lee desde `raw.githubusercontent.com`. GitHub pausa las tareas programadas de un repositorio sin actividad en 60 días: se reactivan en la pestaña Actions.
+
+## Fútbol
+
+La pestaña **Fútbol** muestra la agenda de los próximos 21 días y los resultados de la última semana: Liga y Copa BetPlay, Selección Colombia (Eliminatorias, amistosos, Copa América y Mundial), Libertadores, Sudamericana, Champions, Europa League, Premier, LaLiga, Serie A y Bundesliga.
+
+- Horarios en la hora del dispositivo y marcadores en vivo que se actualizan cada minuto mientras la agenda está abierta.
+- «Dónde verlo» es la guía habitual de cada torneo en Colombia (Win Sports+, ESPN en Disney+, Caracol y RCN), no un dato por partido: hay que confirmarlo antes del partido.
+- **Mis equipos**: se eligen con la estrella; aparecen primero en el inicio, la app avisa el día que juegan y sus partidos se pueden pasar al calendario con alarma 15 minutos antes. Se sincronizan con la nube.
+- Los datos vienen de la API pública de ESPN. Si el navegador no logra leerla, la app usa `futbol.json`, que GitHub Actions publica cada hora en la rama `epg` (`tools/futbol.mjs`).
 
 ## Siguientes pasos posibles
 
