@@ -2036,7 +2036,7 @@
       if (nm) S.profiles[0].name = nm;
       save(); onbStep = 2; onboarding();
     } else if (f.id === 'keyform') {
-      var k = document.getElementById('keyin').value.trim().replace(/^Bearer\s+/i, '');
+      var k = document.getElementById('keyin').value.trim().replace(/^Bearer\s+/i, '').replace(/[\s"']+/g, ''); // al copiar del celular a veces se cuelan saltos de línea o comillas
       if (!k) return;
       var old = S.key; S.key = k; cache = {}; providers = null;
       var btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Comprobando…';
