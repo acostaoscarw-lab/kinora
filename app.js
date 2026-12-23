@@ -1595,6 +1595,7 @@
   window.addEventListener('popstate', function () { pushed = false; if (!$layer.hidden) closeLayer(); });
   window.KinoraBack = function () {
     if (!$layer.hidden && S.onb) { back(); return true; }
+    if (!S.onb && onbStep === 2) { document.querySelector('[data-act=onbdone]').click(); return true; } // Atrás en «¿Qué apps tienes?» también termina la bienvenida
     var h = current();
     if (h !== 'inicio') { location.hash = 'inicio'; return true; }
     return false;
@@ -1926,7 +1927,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1;
+  var onbStep = 1, BUILD = 19; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -1934,12 +1935,15 @@
     var body = onbStep === 1
       ? pips + '<h1>Todo lo que ves, <em>en un solo lugar.</em></h1><p>Series, películas y TV en vivo de todas tus apps. Te decimos qué hay nuevo y dónde verlo.</p>' +
         '<form id="onb1"><label class="sr" for="onbname">Tu nombre</label><div class="field"><input id="onbname" placeholder="¿Cómo te llamas?" maxlength="20" autocomplete="given-name" value="' + esc(S.profiles[0].name === 'Yo' ? '' : S.profiles[0].name) + '"></div><button class="btn acc">Continuar</button></form>'
-      : pips + '<h1>¿Qué apps tienes?</h1><p>Toca las tuyas. Así sabremos dónde abrir cada título. Puedes cambiarlo cuando quieras.</p>' + appsGrid() + '<button class="btn acc" data-act="onbdone">Empezar a ver</button>';
+      : /KinoraTV\//.test(navigator.userAgent) // en el TV el botón va arriba: se llega con el control aunque la lista sea larga
+        ? pips + '<h1>¿Qué apps tienes?</h1><p>Marca las tuyas con el botón central y luego sube a «Empezar a ver». Puedes cambiarlas cuando quieras en Perfil.</p><button class="btn acc onbtop" data-act="onbdone">Empezar a ver</button>' + appsGrid()
+        : pips + '<h1>¿Qué apps tienes?</h1><p>Toca las tuyas. Así sabremos dónde abrir cada título. Puedes cambiarlo cuando quieras.</p>' + appsGrid() + '<button class="btn acc" data-act="onbdone">Empezar a ver</button>';
+    body += '<p class="note" style="margin-top:18px;text-align:center">Kinora · versión ' + BUILD + '</p>';
     openLayer('<div>' + (window.KinoraIntro ? window.KinoraIntro.logo('ki-onb') : '<img src="icons/icon.svg" width="44" height="44" alt="Kinora">') + body + '</div>', 'onb');
     var x = $layer.querySelector('.x'); if (x) x.remove();
     var n = document.getElementById('onbname'), tv = /KinoraTV\//.test(navigator.userAgent);
     if (n && !tv && !('ontouchstart' in window)) n.focus();
-    if (tv && window.KinoraFocusFirst) setTimeout(function () { var first = $layer.querySelector(n ? '#onb1 button' : '.apps button'); if (first) { first.classList.add('kf'); first.focus({ preventScroll: true }); } }, 50);
+    if (tv && window.KinoraFocusFirst) setTimeout(function () { var first = $layer.querySelector(n ? '#onb1 button' : '.onbtop'); if (first) { first.classList.add('kf'); first.focus({ preventScroll: true }); } }, 50);
   }
 
   /* ================= Eventos ================= */

@@ -709,3 +709,4 @@ h3.mt{font-size:16px;margin-bottom:10px}
 .ktv [data-act=ics],.ktv [data-act=mics],.ktv [data-act=teamsics],.ktv [data-act=share]{display:none!important}
 /* TV: el botón de la bienvenida va al final, sin taparle la última fila al control */
 .ktv .onb [data-act=onbdone]{position:static;box-shadow:none}
+.onb .onbtop{margin:0 0 20px}
