@@ -1928,6 +1928,7 @@
   /* ================= Bienvenida ================= */
   var onbStep = 1;
   function onboarding() {
+    if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
     var pips = '<div class="pips"><i class="on"></i><i' + (onbStep > 1 ? ' class="on"' : '') + '></i></div>';
     var body = onbStep === 1
@@ -1936,7 +1937,9 @@
       : pips + '<h1>¿Qué apps tienes?</h1><p>Toca las tuyas. Así sabremos dónde abrir cada título. Puedes cambiarlo cuando quieras.</p>' + appsGrid() + '<button class="btn acc" data-act="onbdone">Empezar a ver</button>';
     openLayer('<div>' + (window.KinoraIntro ? window.KinoraIntro.logo('ki-onb') : '<img src="icons/icon.svg" width="44" height="44" alt="Kinora">') + body + '</div>', 'onb');
     var x = $layer.querySelector('.x'); if (x) x.remove();
-    var n = document.getElementById('onbname'); if (n && !('ontouchstart' in window)) n.focus();
+    var n = document.getElementById('onbname'), tv = /KinoraTV\//.test(navigator.userAgent);
+    if (n && !tv && !('ontouchstart' in window)) n.focus();
+    if (tv && window.KinoraFocusFirst) setTimeout(function () { var first = $layer.querySelector(n ? '#onb1 button' : '.apps button'); if (first) { first.classList.add('kf'); first.focus({ preventScroll: true }); } }, 50);
   }
 
   /* ================= Eventos ================= */
@@ -2034,7 +2037,7 @@
     if (f.id === 'onb1') {
       var nm = document.getElementById('onbname').value.trim();
       if (nm) S.profiles[0].name = nm;
-      save(); onbStep = 2; onboarding();
+      S.onbStep = 2; save(); onbStep = 2; onboarding();
     } else if (f.id === 'keyform') {
       var k = document.getElementById('keyin').value.trim().replace(/^Bearer\s+/i, '').replace(/[\s"']+/g, ''); // al copiar del celular a veces se cuelan saltos de línea o comillas
       if (!k) return;

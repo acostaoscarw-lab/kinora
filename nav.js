@@ -66,6 +66,10 @@
       move(dir);
       return;
     }
+    // Botón central sobre un campo de texto vacío (TV): abrir el teclado en vez de enviar el formulario vacío
+    if (typing && t.tagName === 'INPUT' && (e.key === 'Enter' || e.keyCode === 13) && !t.value && /KinoraTV\//.test(navigator.userAgent)) {
+      e.preventDefault(); t.blur(); setTimeout(function () { t.focus(); t.click(); }, 0); return;
+    }
     var ch = { 33: -1, 34: 1, 427: 1, 428: -1 }[e.keyCode];
     if (ch && !typing && window.KinoraChannel && window.KinoraChannel(ch)) { e.preventDefault(); return; }
     if ((BACK[e.keyCode] || e.key === 'GoBack' || e.key === 'BrowserBack') && !(typing && e.keyCode === 8)) {
