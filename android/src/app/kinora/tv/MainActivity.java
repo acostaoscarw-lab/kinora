@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     WebChromeClient.CustomViewCallback customCb;
     final Handler handler = new Handler();
     boolean loaded = false, awake = false;
-    long backAt = 0;
+    long backAt = 0, pausedAt = 0;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -78,6 +78,10 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false); // la intro con sonido y los canales arrancan solos
         s.setTextZoom(100);
+        // Siempre la versión más reciente de Kinora: el TV no reutiliza archivos guardados de visitas anteriores
+        // (sin conexión sigue abriendo gracias a la copia que guarda la propia app web).
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        web.clearCache(true);
         s.setUserAgentString(s.getUserAgentString() + " KinoraTV/1.0");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // videos de YouTube dentro de Kinora
@@ -274,7 +278,11 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(e);
     }
 
-    @Override protected void onPause() { super.onPause(); web.onPause(); CookieManager.getInstance().flush(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
+    @Override protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); web.onPause(); CookieManager.getInstance().flush(); }
+    @Override protected void onResume() {
+        super.onResume(); web.onResume();
+        // Si Kinora quedó en segundo plano un buen rato (por ejemplo, viendo Netflix), se recarga para traer lo nuevo
+        if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 20 * 60 * 1000 && custom == null) web.reload();
+    }
     @Override protected void onDestroy() { handler.removeCallbacks(keepAwake); web.destroy(); super.onDestroy(); }
 }
