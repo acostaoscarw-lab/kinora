@@ -1276,7 +1276,7 @@
   function paintFollow(btn, on) {
     if (!btn) return;
     btn.innerHTML = ic(on ? 'bell' : 'bell') + '<span>' + (on ? 'Siguiendo' : 'Seguir') + '</span>';
-    btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on);
+    btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); btn.setAttribute('aria-label', on ? 'Siguiendo' : 'Seguir');
   }
   function epWhen(ep) { return ep.airstamp ? new Date(ep.airstamp) : new Date(ep.airdate + 'T20:00:00'); }
   function dstr(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -1632,7 +1632,7 @@
       : best && best.link ? '<a class="btn main" href="' + esc(best.link) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver en ' + esc(best.name) + '</a>'
       : '<a class="btn main" href="' + esc(jw(it.title)) + '" target="_blank" rel="noopener">' + ic('search') + 'Buscar dónde ver</a>';
     var has = inList(it) >= 0, fol = it.t === 'tv' && !SNAP ? followIdx(it) >= 0 : null;
-    return '<div class="cta">' + main + (fol != null ? '<button class="btn follow' + (fol ? ' on' : '') + '" data-act="follow" aria-pressed="' + fol + '">' + ic('bell') + '<span>' + (fol ? 'Siguiendo' : 'Seguir') + '</span></button>' : '') + (it.trailer ? '<button class="btn" data-act="trailer" data-k="' + esc(it.trailer) + '">' + ic('film') + '<span>Tráiler</span></button>' : '') +
+    return '<div class="cta">' + main + (fol != null ? '<button class="btn follow' + (fol ? ' on' : '') + '" data-act="follow" aria-pressed="' + fol + '" aria-label="' + (fol ? 'Siguiendo' : 'Seguir') + '">' + ic('bell') + '<span>' + (fol ? 'Siguiendo' : 'Seguir') + '</span></button>' : '') + (it.trailer ? '<button class="btn" data-act="trailer" data-k="' + esc(it.trailer) + '">' + ic('film') + '<span>Tráiler</span></button>' : '') +
       '<button class="btn round" data-act="toggle" aria-label="' + (has ? 'Quitar de Mi lista' : 'Guardar en Mi lista') + '">' + ic(has ? 'check' : 'plus') + '</button>' +
       (navigator.share && !SNAP ? '<button class="btn round" data-act="share" aria-label="Compartir">' + ic('share') + '</button>' : '') + '</div>';
   }

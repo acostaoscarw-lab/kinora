@@ -698,3 +698,11 @@ h3.mt{font-size:16px;margin-bottom:10px}
 }
 .match{grid-template-columns:84px 1fr}
 .mstat{white-space:nowrap}
+/* Ficha en el celular: el botón principal siempre entero; los demás quedan como íconos */
+@media(max-width:899px){
+  .cta .btn.main{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .cta .btn:not(.main):not(.round){width:48px;min-width:48px;padding:0;flex:none}
+  .cta .btn:not(.main):not(.round) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .cta .btn.follow.on{background:var(--ink);color:var(--bg)}
+}
+.sbox input:focus,.sbox input:focus-visible{outline:none}
