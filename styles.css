@@ -710,3 +710,29 @@ h3.mt{font-size:16px;margin-bottom:10px}
 /* TV: el botón de la bienvenida va al final, sin taparle la última fila al control */
 .ktv .onb [data-act=onbdone]{position:static;box-shadow:none}
 .onb .onbtop{margin:0 0 20px}
+/* ---------- Portada con tráiler ---------- */
+.slide{overflow:hidden}
+.hvid{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease;pointer-events:none;overflow:hidden}
+.hvid.on{opacity:1}
+.hvid iframe{position:absolute;top:50%;left:50%;width:max(100%,177.78vh);height:max(100%,56.25vw);transform:translate(-50%,-50%) scale(1.22);border:0}
+@media(max-width:899px){.hvid iframe{width:max(100%,calc(min(74vh,660px) * 1.7778));height:max(100%,56.25vw)}}
+.tlogo{display:block;max-width:min(420px,70vw);max-height:130px;width:auto;height:auto;object-fit:contain;object-position:left bottom;margin:10px 0 16px;filter:drop-shadow(0 2px 12px #0009)}
+@media(max-width:899px){.tlogo{max-height:86px;max-width:62vw}}
+/* ---------- Hoy para ti ---------- */
+.hoys{gap:12px}
+.hoy{flex:none;width:300px;display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);text-align:left;color:inherit}
+.hthumb{width:64px;height:88px;flex:none;border-radius:9px;overflow:hidden;background:var(--bg3);display:grid;place-items:center}
+.hthumb img{width:100%;height:100%;object-fit:cover}
+.hthumb.crests{display:flex;flex-direction:column;justify-content:center;gap:6px;background:none}
+.hthumb.ch{font:800 16px Sora,sans-serif;color:#fff}
+.htext{min-width:0;display:flex;flex-direction:column;gap:3px}
+.htext small{font-size:12px;font-weight:700;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.htext small.live{color:var(--live)}
+.htext b{font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.htext span{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:899px){.hoy{width:268px}}
+/* ---------- Top 10 ---------- */
+.top10 .topi{flex:none;display:flex;align-items:flex-end;position:relative}
+.top10 .rank{font:800 clamp(86px,9vw,130px)/.78 Sora,sans-serif;color:var(--bg);-webkit-text-stroke:2px #6d6273;letter-spacing:-.06em;margin-right:-6px;padding-bottom:52px;user-select:none;position:relative;z-index:0}
+.top10 .card{position:relative;z-index:1}
+.top10 .topi:nth-child(-n+3) .rank{-webkit-text-stroke-color:#a99eb0}

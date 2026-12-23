@@ -445,7 +445,7 @@
   }
   function fromTmdb(x, t, plat) {
     var type = x.media_type || t || (x.first_air_date !== undefined ? 'tv' : 'movie');
-    return { s: 'tmdb', id: x.id, t: type, title: x.title || x.name || '', poster: x.poster_path ? IMG + 'w342' + x.poster_path : '', back: x.backdrop_path ? IMG + 'w1280' + x.backdrop_path : '', y: year(x.release_date || x.first_air_date), ov: x.overview || '', r: x.vote_average, plat: plat || '' };
+    return { s: 'tmdb', id: x.id, t: type, title: x.title || x.name || '', poster: x.poster_path ? IMG + 'w342' + x.poster_path : '', back: x.backdrop_path ? IMG + 'w1280' + x.backdrop_path : '', y: year(x.release_date || x.first_air_date), ov: x.overview || '', r: x.vote_average, plat: plat || '', pop: x.popularity || 0 };
   }
   function fixOld(it) { // listas guardadas por la versión anterior
     if (!it.s) { it.s = 'tmdb'; if (it.poster && it.poster.charAt(0) === '/') it.poster = IMG + 'w342' + it.poster; if (it.back && it.back.charAt(0) === '/') it.back = IMG + 'w1280' + it.back; }
@@ -632,30 +632,59 @@
       .then(function (r) { shows = r[2] || []; follows = r[3] || []; newToday(follows); futToday(); return r[0]; });
     return p.then(function (o) {
       var feat = filmItem(FILMS[0]); feat.ov = FILMS[0].tag + ' ' + FILMS[0].ov;
-      var html = heroHTML([feat].concat(o.hero || []).slice(0, 6));
+      var hero = o.hero || [];
+      // con tráileres (TMDB), la portada arranca con lo más visto de hoy; la película de Kinora va segunda
+      hero = S.key && hero.length ? [hero[0], feat].concat(hero.slice(1)) : [feat].concat(hero);
+      var html = heroHTML(hero.slice(0, 6));
       var apps = APPS.filter(function (a) { return owns(a.id); });
-      var recent = myRecent().map(fixOld);
-      var last = S.lastCh != null && CHANNELS[S.lastCh];
       if (!SNAP) html += '<section class="row"><button class="tonight" data-act="tonight">' + ic('spark') + '<span class="grow"><b>¿Qué vemos hoy?</b><small>Tres respuestas, tres opciones de tus apps. También para votar en familia.</small></span>' + ic('next') + '</button></section>';
+      html += todayRow(follows);
       html += continueRow();
-      html += followRow(follows);
-      html += futRow();
+      html += topRow(o.top || []);
       var mine = forYou(shows);
       if (mine.length >= 4) html += row(prof().name && prof().name !== 'Yo' ? 'Para ti, ' + prof().name : 'Para ti', mine);
-      if (apps.length) html += '<section class="row"><div class="rh"><h2>Mis apps</h2><a href="#perfil">Editar</a></div><div class="tiles">' + apps.map(appTile).join('') + '</div></section>';
-      html += '<section class="row"><div class="rh"><h2>En vivo</h2><a href="#en-vivo">Ver todo</a></div><div class="tiles">' +
-        (last ? liveTile(S.lastCh, true) : '') + CHANNELS.map(function (c, i) { return i === S.lastCh ? '' : liveTile(i); }).join('') + '</div></section>';
-      html += row('Películas Kinora', filmsOf('kin').map(filmItem));
-      html += row('Cortos animados', filmsOf('bs').map(filmItem), { card: { wide: true } });
       if (!S.key && !SNAP) html += '<section class="row"><a class="cta-card" href="#perfil"><b>Activa las películas de estreno</b><span>Netflix, Disney+, HBO Max, Prime y gratis en Pluto TV, ViX y Tubi: qué ver y dónde. Gratis, 2 minutos.</span></a></section>';
       html += o.rows;
-      html += row('Clásicos', filmsOf('ia').map(filmItem), { more: '#clasicos' });
-      html += becauseRow();
+      html += row('Películas Kinora', filmsOf('kin').map(filmItem));
       var l = myList();
       if (l.length) html += row('Mi lista', l.map(fixOld), { more: '#mi-lista' });
+      html += becauseRow();
+      if (apps.length) html += '<section class="row"><div class="rh"><h2>Mis apps</h2><a href="#perfil">Editar</a></div><div class="tiles">' + apps.map(appTile).join('') + '</div></section>';
+      html += row('Cortos animados', filmsOf('bs').map(filmItem), { card: { wide: true } });
       return html;
     });
   };
+  /* ---------- «Hoy para ti»: capítulos nuevos de tus series, partidos y lo que dan ahora en vivo ---------- */
+  function todayRow(follows) {
+    var out = [], now = Date.now();
+    (follows || []).forEach(function (o) {
+      if (!o.ep) return;
+      var w = +epWhen(o.ep), a = appFor(o.it.plat);
+      if (o.k === 'new' && now - w < 2 * 864e5) out.push({ w: 0, html: hoyCard('data-s="' + o.it.s + '" data-id="' + esc(o.it.id) + '" data-t="tv"', o.it.poster, 'Capítulo nuevo' + (a ? ' · ' + a.n : ''), o.it.title, epCode(o.ep)) });
+      else if (o.k === 'next' && w - now < 2 * 864e5) out.push({ w: 3, html: hoyCard('data-s="' + o.it.s + '" data-id="' + esc(o.it.id) + '" data-t="tv"', o.it.poster, cap(fmtDay(dstr(new Date(w)))) + (a ? ' · ' + a.n : ''), o.it.title, epCode(o.ep)) });
+    });
+    if (fut.m) futPick(fut.m).filter(function (m) { return m.st !== 'post' && (m.st === 'in' || mineIn(m) || dstr(new Date(m.at)) === dstr(new Date())); }).slice(0, 4).forEach(function (m) {
+      var lg = lgById(m.lg), tv = tvOf(m)[0];
+      out.push({ w: m.st === 'in' ? -1 : mineIn(m) ? 1 : 2, html: '<button class="hoy" data-act="match" data-id="' + esc(m.id) + '"><span class="hthumb crests">' + crest(m.h, 34) + crest(m.a, 34) + '</span><span class="htext"><small' + (m.st === 'in' ? ' class="live"' : '') + '>' +
+        (m.st === 'in' ? 'En vivo · ' + esc(m.clock || '') : esc(dayLabel(m.at) + ' ' + hm(m.at))) + ' · ' + esc(lg ? lg.n : '') + '</small><b>' + esc(m.h.n + (m.st === 'in' ? ' ' + m.h.g + '-' + m.a.g + ' ' : ' vs ') + m.a.n) + '</b><span>' + esc(tv ? tv.n : '') + '</span></span></button>' });
+    });
+    CHANNELS.forEach(function (c, i) {
+      var a = c.ep && onAir(c.ep); if (!a || !a.now || out.length > 9) return;
+      out.push({ w: 4, html: '<button class="hoy" data-act="golive" data-i="' + i + '"><span class="hthumb ch" style="background:' + esc(c.c) + '">' + esc(c.k || initials(c.n)) + '</span><span class="htext"><small class="live">En vivo · ' + esc(c.n) + '</small><b>' + esc(a.now.t) + '</b><span>' + (a.next ? 'Luego: ' + esc(a.next.t) : '') + '</span></span></button>' });
+    });
+    if (!out.length) return '';
+    out.sort(function (a, b) { return a.w - b.w; });
+    return '<section class="row"><div class="rh"><h2>Hoy para ti</h2></div><div class="tiles hoys">' + out.slice(0, 10).map(function (x) { return x.html; }).join('') + '</div></section>';
+  }
+  function hoyCard(attrs, img, kicker, title, sub) {
+    return '<button class="hoy" ' + attrs + '><span class="hthumb">' + (img ? '<img loading="lazy" alt="" src="' + esc(img) + '">' : '') + '</span><span class="htext"><small>' + esc(kicker) + '</small><b>' + esc(title) + '</b><span>' + esc(sub || '') + '</span></span></button>';
+  }
+  /* ---------- Top 10 de hoy en tus apps ---------- */
+  function topRow(list) {
+    if (!list || list.length < 5) return '';
+    return '<section class="row"><div class="rh"><h2>Top 10 de hoy en tus apps</h2>' + (S.key ? '<small>Según TMDB</small>' : '<small>Series de la semana</small>') + '</div><div class="track top10">' +
+      list.map(function (it, i) { return '<div class="topi"><span class="rank" aria-hidden="true">' + (i + 1) + '</span>' + card(it) + '</div>'; }).join('') + '</div></section>';
+  }
   /* ---------- Recomendaciones por perfil (se calculan en el dispositivo, con lo que ve y guarda cada perfil) ---------- */
   var GEN = { comedy: 'comedia', 'science-fiction': 'ciencia ficcion', 'sci-fi & fantasy': 'ciencia ficcion', horror: 'terror', thriller: 'suspenso', suspense: 'suspenso',
     anime: 'animacion', children: 'familiar', family: 'familiar', familia: 'familiar', kids: 'familiar', adventure: 'aventura', action: 'accion', 'action & adventure': 'accion',
@@ -714,40 +743,44 @@
       for (var gi = 0; gi < 6; gi++) groups.forEach(function (g) { if (g[gi]) mineNew.push(g[gi]); });
       var used = {}, take = function (l, n) { return l.filter(function (x) { if (used[x.id]) return false; used[x.id] = 1; return true; }).slice(0, n); };
       hero.forEach(function (x) { used[x.id] = 1; });
+      var top = all.filter(function (x) { var b = appFor(x.plat); return b && owns(b.id) && !used[x.id]; }).slice(0, 10);
+      top.forEach(function (x) { used[x.id] = 1; });
       var rows = row('Nuevo en tus apps', take(mineNew, 24));
-      rows += row('Estrenos de hoy', take(all.filter(function (x) { return x.today; }), 20));
       rows += row('Populares esta semana', take(all, 20));
       if (SNAP) rows += row('Las favoritas de todos', SNAP.popular.map(function (id) { return SNAP.byId[id]; }).filter(Boolean).map(fromSnap));
       return Promise.all(hero.map(backdrop)).then(function (bgs) {
         hero.forEach(function (h, i) { h.back = bgs[i] || (h.poster || '').replace('medium_portrait', 'original_untouched'); });
-        return { hero: hero, rows: rows };
+        return { hero: hero, top: top, rows: rows };
       });
     });
   }
   function homeTmdb() {
     return loadProviders().then(function () {
-      var mine = myProviders().slice(0, 6);
-      var jobs = [tmdb('/trending/all/day'), discover('movie', { with_watch_monetization_types: 'free|ads' }), tmdb('/movie/popular', { region: S.region }), tmdb('/tv/popular'), freshShows().catch(function () { return []; })];
-      var freeP = freeProviders();
+      var mine = myProviders().slice(0, 6), ids = mine.map(function (m) { return m.p.provider_id; }).join('|');
+      var jobs = [tmdb('/trending/all/day'), discover('movie', { with_watch_monetization_types: 'free|ads' })];
+      jobs.push(ids ? Promise.all([discover('movie', { with_watch_providers: ids }), discover('tv', { with_watch_providers: ids })]) : Promise.resolve([[], []]));
       mine.forEach(function (m) {
         jobs.push(Promise.all([discover('movie', { with_watch_providers: m.p.provider_id }, m.p.provider_name), discover('tv', { with_watch_providers: m.p.provider_id }, m.p.provider_name)]).then(function (r) { return mix(r[0], r[1]); }));
       });
+      var freeP = freeProviders();
       var fj = Promise.all(freeP.map(function (m) { return Promise.all([discover('movie', { with_watch_providers: m.p.provider_id, with_watch_monetization_types: 'free|ads', 'primary_release_date.gte': '2005-01-01' }, m.p.provider_name), discover('tv', { with_watch_providers: m.p.provider_id, with_watch_monetization_types: 'free|ads' }, m.p.provider_name)]).then(function (x) { return mix(x[0], x[1]); }).catch(function () { return []; }); }));
       return Promise.all([Promise.all(jobs), fj]).then(function (rr) { var r = rr[0], fr = rr[1];
         var trend = (r[0].results || []).filter(function (x) { return x.media_type !== 'person' && x.backdrop_path; }).map(function (x) { return fromTmdb(x); });
         var hero = trend.slice(0, 5);
-        return Promise.all(hero.map(function (h) { return bestProvider(h).catch(function () { return null; }); })).then(function (best) {
-          hero.forEach(function (h, i) { if (best[i]) h.plat = best[i].provider_name; });
-          var rows = row('Tendencias de hoy', trend.slice(5));
+        // Top 10: lo más popular hoy (según TMDB) entre las películas y series de tus apps en tu país
+        var top = r[2][0].concat(r[2][1]).sort(function (a, b) { return b.pop - a.pop; }).slice(0, 10);
+        return Promise.all(hero.concat(top).map(function (h) { return bestProvider(h).catch(function () { return null; }); })).then(function (best) {
+          hero.concat(top).forEach(function (h, i) { if (best[i]) h.plat = best[i].provider_name; });
+          var used = {}; hero.concat(top).forEach(function (x) { used[x.t + x.id] = 1; });
+          var take = function (l, n) { return l.filter(function (x) { var k = x.t + x.id; if (used[k]) return false; used[k] = 1; return true; }).slice(0, n); };
           var inMine = [];
-          for (var gi = 0; gi < 5; gi++) mine.forEach(function (m, i) { var x = (r[5 + i] || [])[gi]; if (x) inMine.push(x); });
-          rows = row('En tus apps', inMine) + rows;
-          rows += row('Estrenos', (r[4] || []).filter(function (x) { return x.today; }).slice(0, 20));
-          freeP.forEach(function (m, i) { rows += row('Gratis en ' + m.a.n, fr[i] || []); });
-          if (!freeP.length) rows += row('Películas gratis', r[1]);
-          rows += row('Películas populares', (r[2].results || []).map(function (x) { return fromTmdb(x, 'movie'); }), { more: '#peliculas' });
-          rows += row('Series populares', (r[3].results || []).map(function (x) { return fromTmdb(x, 'tv'); }), { more: '#series' });
-          return { hero: hero, rows: rows };
+          for (var gi = 0; gi < 6; gi++) mine.forEach(function (m, i) { var x = (r[3 + i] || [])[gi]; if (x) inMine.push(x); });
+          var rows = row('Nuevo en tus apps', take(inMine, 24));
+          var free = []; for (var fi = 0; fi < 8; fi++) fr.forEach(function (l) { if (l[fi]) free.push(l[fi]); });
+          if (!free.length) free = r[1];
+          if (free.length) rows += row(freeP.length ? 'Gratis en ' + freeP.map(function (m) { return m.a.n; }).join(', ').replace(/, ([^,]*)$/, ' y $1') : 'Películas gratis', take(free, 24));
+          rows += row('Tendencias de hoy', take(trend, 20));
+          return { hero: hero, top: top, rows: rows };
         });
       });
     });
@@ -781,7 +814,7 @@
       }
       var cta = a ? '<a class="btn main" href="' + esc(openUrl(a, h.title)) + '" target="_blank" rel="noopener">' + ic('play') + 'Ver en ' + esc(a.n) + '</a>'
         : '<button class="btn main" data-s="' + h.s + '" data-id="' + h.id + '" data-t="' + h.t + '">' + ic('play') + 'Dónde ver</button>';
-      return '<div class="slide" role="group" aria-roledescription="destacado" aria-label="' + (i + 1) + ' de ' + list.length + '" ' + (i ? 'data-bg="' + esc(h.back || h.poster) + '"' : 'style="background-image:url(\'' + esc(h.back || h.poster) + '\')"') + '><div>' +
+      return '<div class="slide" role="group" aria-roledescription="destacado" aria-label="' + (i + 1) + ' de ' + list.length + '" ' + (h.s === 'tmdb' ? 'data-tid="' + esc(h.id) + '" data-tt="' + esc(h.t) + '" ' : '') + (i ? 'data-bg="' + esc(h.back || h.poster) + '"' : 'style="background-image:url(\'' + esc(h.back || h.poster) + '\')"') + '><div>' +
         '<span class="kicker">' + (a ? platBadge(a, a.n) : '') + '<span>' + (h.t === 'tv' ? 'Serie' : 'Película') + (h.y ? ' · ' + h.y : '') + '</span></span>' +
         '<h1>' + esc(h.title) + '</h1>' + (h.ov ? '<p>' + esc(h.ov) + '</p>' : '') +
         '<div class="acts">' + cta + '<button class="btn ghost" data-s="' + h.s + '" data-id="' + h.id + '" data-t="' + h.t + '">Más info</button></div></div></div>';
@@ -789,19 +822,67 @@
     return '<section class="hero"><div class="slides" id="slides">' + slides + '</div>' +
       (list.length > 1 ? '<div class="dots">' + list.map(function (h, i) { return '<button data-act="dot" data-i="' + i + '" aria-label="Destacado ' + (i + 1) + '"' + (i ? '' : ' class="on"') + '></button>'; }).join('') + '</div>' : '') + '</section>';
   }
+  /* ---------- Portada: logo del título y tráiler sin sonido de fondo (TMDB + YouTube) ---------- */
+  var heroVid = { el: null, at: 0, tok: 0 };
+  function previewOk() { // TV y PC siempre; celular solo con wifi conocido; nunca con ahorro de datos o sin animaciones
+    if (SNAP || S.heroVid === false || !S.key) return false;
+    var c = navigator.connection;
+    if (c && c.saveData) return false;
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    return window.innerWidth >= 900 || !!(c && c.type === 'wifi');
+  }
+  function heroLogos(s) {
+    if (!S.key) return;
+    [].forEach.call(s.children, function (sl) {
+      var id = sl.getAttribute('data-tid'), t = sl.getAttribute('data-tt'); if (!id) return;
+      tmdb('/' + t + '/' + id + '/images', { include_image_language: lang().slice(0, 2) + ',es,en,null', language: '' }).then(function (d) {
+        var L = (d.logos || []).slice().sort(function (a, b) { return (b.iso_639_1 === 'es') - (a.iso_639_1 === 'es') || (b.vote_average || 0) - (a.vote_average || 0); })[0];
+        var h = sl.querySelector('h1'); if (!L || !h || sl.querySelector('.tlogo')) return;
+        h.insertAdjacentHTML('beforebegin', '<img class="tlogo" alt="" src="' + IMG + 'w500' + L.file_path + '">');
+        h.classList.add('sr');
+      }).catch(function () {});
+    });
+  }
+  function stopPreview() { heroVid.tok++; if (heroVid.el) { heroVid.el.remove(); heroVid.el = null; } }
+  function playPreview(sl) {
+    stopPreview();
+    if (!sl || !sl.getAttribute('data-tid') || !previewOk()) return;
+    var my = heroVid.tok, t = sl.getAttribute('data-tt'), id = sl.getAttribute('data-tid');
+    tmdb('/' + t + '/' + id + '/videos', { include_video_language: 'es,en,null', language: '' }).then(function (d) {
+      var v = (d.results || []).filter(function (x) { return x.site === 'YouTube' && /Trailer|Teaser/.test(x.type); });
+      v.sort(function (a, b) { return (b.type === 'Trailer') - (a.type === 'Trailer') || (b.iso_639_1 === 'es') - (a.iso_639_1 === 'es'); });
+      if (!v[0] || my !== heroVid.tok || !document.body.contains(sl) || !$layer.hidden) return;
+      var k = encodeURIComponent(v[0].key), w = document.createElement('div');
+      w.className = 'hvid'; w.setAttribute('aria-hidden', 'true');
+      w.innerHTML = '<iframe tabindex="-1" title="" allow="autoplay; encrypted-media" src="https://www.youtube-nocookie.com/embed/' + k + '?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&loop=1&playlist=' + k + '&playsinline=1&rel=0&iv_load_policy=3&modestbranding=1&start=4"></iframe>';
+      sl.insertBefore(w, sl.firstChild);
+      heroVid.el = w; heroVid.at = Date.now();
+      setTimeout(function () { if (heroVid.el === w) w.classList.add('on'); }, 2600); // aparece cuando ya arrancó, sin el título de YouTube
+    }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stopPreview(); });
   function startHero() {
-    clearInterval(heroTimer);
+    clearInterval(heroTimer); clearTimeout(heroVid.t);
+    heroVid.el = null;
     var s = document.getElementById('slides');
-    if (!s || s.children.length < 2) return;
-    var dots = document.querySelectorAll('.dots button'), paused = false;
+    if (!s) return;
+    heroLogos(s);
+    var dots = document.querySelectorAll('.dots button'), paused = false, settle = 0;
     function idx() { return Math.round(s.scrollLeft / s.clientWidth); }
+    heroVid.t = setTimeout(function () { playPreview(s.children[idx()]); }, 1500);
+    if (s.children.length < 2) return;
     function bg(i) { var el = s.children[i]; if (el && el.getAttribute('data-bg')) { el.style.backgroundImage = "url('" + el.getAttribute('data-bg').replace(/'/g, '%27') + "')"; el.removeAttribute('data-bg'); } }
     setTimeout(function () { bg(1); }, 2500); // el siguiente se precarga cuando el inicio ya cargó
-    s.addEventListener('scroll', function () { var i = idx(); bg(i); bg(i + 1); for (var k = 0; k < dots.length; k++) dots[k].classList.toggle('on', k === i); }, { passive: true });
+    s.addEventListener('scroll', function () {
+      var i = idx(); bg(i); bg(i + 1); for (var k = 0; k < dots.length; k++) dots[k].classList.toggle('on', k === i);
+      if (heroVid.el && heroVid.el.parentNode !== s.children[i]) stopPreview();
+      clearTimeout(settle); settle = setTimeout(function () { if (!heroVid.el) playPreview(s.children[idx()]); }, 700);
+    }, { passive: true });
     ['pointerdown', 'focusin', 'touchstart'].forEach(function (ev) { s.addEventListener(ev, function () { paused = true; }, { passive: true }); });
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     heroTimer = setInterval(function () {
       if (paused || !document.body.contains(s) || !$layer.hidden) return;
+      if (heroVid.el && Date.now() - heroVid.at < 32000) return; // deja ver el tráiler unos 30 segundos
       var n = (idx() + 1) % s.children.length;
       s.scrollTo({ left: n * s.clientWidth, behavior: 'smooth' });
     }, 7000);
@@ -1578,6 +1659,7 @@
 
   /* ================= Detalle ================= */
   function openLayer(html, cls) {
+    stopPreview();
     var was = !$layer.hidden;
     $layer.innerHTML = '<button class="x" data-act="close" aria-label="Cerrar">' + ic('x') + '</button><div class="' + (cls || 'sheet') + '" role="dialog" aria-modal="true">' + html + '</div>';
     $layer.hidden = false; $layer.scrollTop = 0;
@@ -1591,6 +1673,7 @@
     $layer.hidden = true; $layer.innerHTML = ''; document.body.style.overflow = '';
     var f = document.querySelector('.kf'); if (f) f.focus({ preventScroll: true });
     if (needRoute) { needRoute = false; var y = window.scrollY; route(); setTimeout(function () { window.scrollTo(0, y); }, 80); }
+    else if (current() === 'inicio') { var sl = document.getElementById('slides'); if (sl && sl.children.length) setTimeout(function () { playPreview(sl.children[Math.round(sl.scrollLeft / sl.clientWidth)]); }, 600); }
   }
   window.addEventListener('popstate', function () { pushed = false; if (!$layer.hidden) closeLayer(); });
   window.KinoraBack = function () {
@@ -1889,7 +1972,8 @@
       '<div class="box"><h2>Al abrir Kinora</h2><p>Elige quién va a ver y disfruta la intro con movimiento y sonido.</p><div class="chips" style="padding:0;margin-top:12px">' +
         '<button class="chip' + (S.intro !== false ? ' on' : '') + '" data-act="intro" aria-pressed="' + (S.intro !== false) + '">Intro al abrir</button>' +
         '<button class="chip' + (S.introSnd !== false ? ' on' : '') + '" data-act="introsnd" aria-pressed="' + (S.introSnd !== false) + '">Sonido de la intro</button>' +
-        '<button class="chip" data-act="introtest">Ver la intro</button></div>' +
+        '<button class="chip" data-act="introtest">Ver la intro</button>' +
+        (S.key ? '<button class="chip' + (S.heroVid !== false ? ' on' : '') + '" data-act="herovid" aria-pressed="' + (S.heroVid !== false) + '">Tráilers en la portada</button>' : '') + '</div>' +
         '<p class="note" style="margin-top:10px">En iPhone, el sonido no se escucha si el teléfono está en silencio.</p></div>' +
 
       '<div class="box"><h2>País</h2><p>Define en qué apps aparece cada título.</p><div class="field"><select id="region" aria-label="País">' +
@@ -1927,7 +2011,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 20; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 21; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2012,6 +2096,7 @@
         if (window.KinoraIntro && S.intro !== false) window.KinoraIntro.play(S.introSnd !== false); break;
       case 'intro': S.intro = S.intro === false; save(); route(); break;
       case 'introsnd': S.introSnd = S.introSnd === false; save(); route(); break;
+      case 'herovid': S.heroVid = S.heroVid === false; save(); route(); break;
       case 'introtest': if (window.KinoraIntro) window.KinoraIntro.play(S.introSnd !== false); break;
       case 'prof': S.cur = el.getAttribute('data-id'); save(); toast('Hola, ' + prof().name); route(); break;
       case 'addprof': var f = document.getElementById('profform'); f.hidden = false; document.getElementById('profname').focus(); break;
