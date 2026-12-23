@@ -38,8 +38,9 @@
       var dx = cb.x - ca.x, dy = cb.y - ca.y, main, cross;
       if (dir === 'r') { if (b.left < a.right - 4) continue; main = b.left - a.right; cross = Math.abs(dy); }
       else if (dir === 'l') { if (b.right > a.left + 4) continue; main = a.left - b.right; cross = Math.abs(dy); }
-      else if (dir === 'd') { if (b.top < a.bottom - 4) continue; main = b.top - a.bottom; cross = Math.abs(dx); }
-      else { if (b.bottom > a.top + 4) continue; main = a.top - b.bottom; cross = Math.abs(dx); }
+      // arriba/abajo: también vale lo que se superpone (un botón fijo encima de la última fila) si su centro está más allá
+      else if (dir === 'd') { if (b.top < a.bottom - 4 && !(dy > a.height / 2 && b.bottom > a.bottom)) continue; main = b.top >= a.bottom - 4 ? b.top - a.bottom : dy / 2; cross = Math.abs(dx); }
+      else { if (b.bottom > a.top + 4 && !(dy < -a.height / 2 && b.top < a.top)) continue; main = b.bottom <= a.top + 4 ? a.top - b.bottom : -dy / 2; cross = Math.abs(dx); }
       var score = Math.max(main, 0) + cross * (dir === 'u' || dir === 'd' ? 0.6 : 3);
       if (score < bestScore) { bestScore = score; best = el; }
     }
