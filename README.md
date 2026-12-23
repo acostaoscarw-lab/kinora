@@ -84,12 +84,15 @@ Cómo funciona: los datos de la familia viven en una sola fila, cuyo id es un c�
 
 ## Fútbol
 
-La pestaña **Fútbol** muestra la agenda de los próximos 21 días y los resultados de la última semana: Liga y Copa BetPlay, Selección Colombia (Eliminatorias, amistosos, Copa América y Mundial), Libertadores, Sudamericana, Champions, Europa League, Premier, LaLiga, Serie A y Bundesliga.
+Por ahora la pestaña **Fútbol** muestra solo la **Premier League** (las demás ligas siguen en `LEAGUES` de `app.js`; se activan en `FUT_ON`):
 
-- Horarios en la hora del dispositivo y marcadores en vivo que se actualizan cada minuto mientras la agenda está abierta.
-- «Dónde verlo» es la guía habitual de cada torneo en Colombia (Win Sports+, ESPN en Disney+, Caracol y RCN), no un dato por partido: hay que confirmarlo antes del partido.
-- **Mis equipos**: se eligen con la estrella; aparecen primero en el inicio, la app avisa el día que juegan y sus partidos se pueden pasar al calendario con alarma 15 minutos antes. Se sincronizan con la nube.
-- Los datos vienen de la API pública de ESPN. Si el navegador no logra leerla, la app usa `futbol.json`, que GitHub Actions publica cada hora en la rama `epg` (`tools/futbol.mjs`).
+- **Partidos**: los próximos 21 días por día y los resultados de la última semana, con marcador en vivo cada minuto.
+- **Tabla**: posiciones, puntos, goles, diferencia y los últimos 5 resultados, con las zonas de Champions, Europa League y descenso.
+- **Ficha de cada partido**: resumen (goles con autor y asistencia, tarjetas y cambios), alineaciones con formación, estadísticas y minuto a minuto; antes del partido, cómo llega cada equipo. El resumen en video se abre en ESPN.
+- **Dónde verlo**: todos los partidos en Disney+ Premium (ESPN); el canal exacto no viene en los datos públicos.
+- **Mis equipos** con la estrella y sus partidos al calendario.
+
+Datos: API pública de ESPN en español (`espn.js` los compacta). Si el navegador no logra leerla, la app usa `futbol.json`, que GitHub Actions publica cada hora en la rama `epg` (`tools/futbol.mjs`), con la tabla y las fichas de los partidos recientes.
 
 ## App para Android TV y Chromecast con Google TV
 

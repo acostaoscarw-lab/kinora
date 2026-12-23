@@ -1426,7 +1426,7 @@
   // tv: dónde se ve en Colombia. Es una guía por torneo, no por partido: los derechos cambian y se avisa en la app.
   var TVW = {
     win: { n: 'Win Sports+', app: 'winsports' },
-    espn: { n: 'ESPN · Disney+', app: 'disney' },
+    espn: { n: 'Disney+ Premium (ESPN)', app: 'disney' },
     abierta: { n: 'Caracol y RCN', ch: 'Canal RCN', ant: 1 }
   };
   var LEAGUES = [
@@ -1447,7 +1447,10 @@
   ];
   var TEAM_LEAGUES = [['col.1', 'Colombia'], ['eng.1', 'Premier'], ['esp.1', 'LaLiga'], ['ita.1', 'Serie A'], ['ger.1', 'Bundesliga']];
   var SELECCION = { id: '208', n: 'Colombia', logo: 'https://a.espncdn.com/i/teamlogos/countries/500/col.png' };
-  var ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+  var ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer/', ESPN_T = 'https://site.api.espn.com/apis/v2/sports/soccer/';
+  // Por ahora Fútbol muestra solo la Premier League (las demás ligas siguen en LEAGUES para volver a activarlas)
+  var FUT_ON = ['eng.1'];
+  function futLeagues() { return LEAGUES.filter(function (l) { return FUT_ON.indexOf(l.id) >= 0; }); }
   var fut = { m: null, at: 0, p: null, g: '', timer: 0 }, teamsCache = {};
   function lgById(id) { for (var i = 0; i < LEAGUES.length; i++) if (LEAGUES[i].id === id) return LEAGUES[i]; return null; }
   function ym(d) { return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2); }
@@ -1470,9 +1473,8 @@
   function loadFut(force) {
     if (!force && fut.m && Date.now() - fut.at < 5 * 60000) return Promise.resolve(fut.m);
     if (fut.p && !force) return fut.p;
-    var now = new Date(), months = [ym(now), ym(new Date(now.getFullYear(), now.getMonth() + 1, 1))];
-    if (now.getDate() <= 8) months.unshift(ym(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
-    var direct = fut.slow ? Promise.resolve(null) : espnMonth(LEAGUES[0], ym(now)).then(function (probe) { return probe === null ? [null] : Promise.all(LEAGUES.map(function (lg) {
+    var now = new Date(), months = [ym(new Date(now.getFullYear(), now.getMonth() - 1, 1)), ym(now), ym(new Date(now.getFullYear(), now.getMonth() + 1, 1))], LG = futLeagues();
+    var direct = fut.slow ? Promise.resolve(null) : espnMonth(LG[0], ym(now)).then(function (probe) { return probe === null ? [null] : Promise.all(LG.map(function (lg) {
       return Promise.all(months.map(function (m) { return espnMonth(lg, m); }));
     })); }).then(function (r) {
       var flat = [].concat.apply([], r);
@@ -1482,7 +1484,7 @@
     fut.p = direct.then(function (all) {
       if (all) return all;
       fut.slow = true;
-      return fetch(epgUrl().replace(/epg\.json$/, 'futbol.json'), { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { fut.teams = d.teams || {}; return d.m || []; });
+      return futBackup().then(function (d) { return (d.m || []).filter(function (m) { return FUT_ON.indexOf(m.lg) >= 0; }); });
     }).then(function (all) {
       var seenId = {};
       all = all.filter(function (m) { if (seenId[m.id]) return false; seenId[m.id] = 1; return true; });
@@ -1491,6 +1493,39 @@
     }, function () { fut.p = null; return fut.m || []; });
     return fut.p;
   }
+  var backupP = null, backupAt = 0;
+  function futBackup() { // futbol.json: copia que GitHub Actions publica cada hora (partidos, equipos, tabla y fichas recientes)
+    if (!backupP || Date.now() - backupAt > 5 * 60000) {
+      backupAt = Date.now();
+      backupP = fetch(epgUrl().replace(/epg\.json$/, 'futbol.json'), { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+        .then(function (d) { fut.teams = d.teams || {}; return d; }, function () { backupP = null; return {}; });
+    }
+    return backupP;
+  }
+  function espnJSON(url) { return fetch(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }); }
+  var tableP = {}, sumCache = {};
+  function loadTable(lg) {
+    if (tableP[lg] && Date.now() - tableP[lg].at < 10 * 60000) return tableP[lg].p;
+    var p = (fut.slow ? Promise.reject() : espnJSON(ESPN_T + lg + '/standings?lang=es&region=co').then(function (d) { var t = KinoraESPN.table(d); if (!t.rows.length) throw 0; return t; }))
+      .catch(function () { return futBackup().then(function (d) { return (d.tables || {})[lg] || null; }); });
+    tableP[lg] = { at: Date.now(), p: p };
+    return p;
+  }
+  function loadSum(m, force) {
+    var c = sumCache[m.id];
+    if (c && !force && (m.st !== 'in' || Date.now() - c.at < 50000)) return c.p;
+    var p = (fut.slow ? Promise.reject() : espnJSON(ESPN + m.lg + '/summary?event=' + encodeURIComponent(m.id) + '&lang=es&region=co').then(function (d) { return KinoraESPN.summary(d); }))
+      .catch(function () { return futBackup().then(function (d) { return (d.sum || {})[m.id] || null; }); });
+    sumCache[m.id] = { at: Date.now(), p: p };
+    return p;
+  }
+  function formOf(teamId, lg) { // últimos 5 resultados del equipo en la liga, del más reciente al más antiguo
+    return (fut.m || []).filter(function (m) { return m.lg === lg && m.st === 'post' && (m.h.id === teamId || m.a.id === teamId); }).slice(-5).reverse().map(function (m) {
+      var me = m.h.id === teamId ? m.h : m.a, ot = m.h.id === teamId ? m.a : m.h;
+      return { r: +me.g > +ot.g ? 'G' : +me.g < +ot.g ? 'P' : 'E', s: me.g + '-' + ot.g, o: ot.n };
+    });
+  }
+  function formDots(l) { return '<span class="fdots">' + l.map(function (x) { return '<i class="f' + x.r + '" title="' + esc(x.s + ' vs ' + x.o) + '">' + x.r + '</i>'; }).join('') + '</span>'; }
   function refreshLive() { // mientras la agenda está abierta: marcadores cada minuto si hay partidos en juego o por empezar
     clearTimeout(fut.timer);
     if (current() !== 'futbol' || !fut.m) return;
@@ -1542,7 +1577,7 @@
     var side = function (t) { return '<span class="mteam' + (sc && m.st === 'post' && t.win ? ' w' : '') + (isMine(t.id) ? ' mine' : '') + '">' + crest(t) + '<b>' + esc(t.n) + '</b>' + (sc ? '<em>' + esc(t.g) + '</em>' : '') + '</span>'; };
     return '<button class="match' + (m.st === 'in' ? ' on' : '') + '" data-act="match" data-id="' + esc(m.id) + '">' +
       '<span class="mstat">' + statusOf(m) + '</span><span class="mteams">' + side(m.h) + side(m.a) + '</span>' +
-      '<span class="mmeta"><small>' + esc(lg ? lg.n : '') + '</small><small class="tv">' + esc(m.st === 'post' ? '' : tvLine(m)) + '</small></span></button>';
+      '<span class="mmeta"><small>' + esc(lg && FUT_ON.length > 1 ? lg.n : m.venue || '') + '</small><small class="tv">' + esc(m.st === 'post' ? '' : tvLine(m)) + '</small></span></button>';
   }
   function mcard(m) { // tarjeta corta para el inicio
     var sc = m.st !== 'pre';
@@ -1570,51 +1605,115 @@
     var m = l[0], t = isMine(m.h.id) ? m.h : m.a;
     setTimeout(function () { toast('Hoy juega ' + t.n + ' · ' + hm(m.at) + (tvOf(m)[0] ? ' por ' + tvOf(m)[0].n : '')); }, 2600);
   }
+  function disneyBtn(label) { var a = appById('disney'); return '<a class="btn main" href="' + esc(openUrl(a, 'Premier League')) + '" target="_blank" rel="noopener">' + ic('play') + esc(label || 'Abrir Disney+') + '</a>'; }
   VIEWS.futbol = function () {
-    return loadFut().then(function (all) {
-      var now = Date.now(), groups = ['Colombia', 'Selección', 'Copas', 'Europa'], g = fut.g, mine = myTeams();
-      var chips = '<div class="chips">' + [['', 'Todo']].concat(mine.length ? [['mis', 'Mis equipos']] : []).concat(groups.map(function (x) { return [x, x]; }))
-        .map(function (c) { return '<button class="chip' + (g === c[0] ? ' on' : '') + '" data-act="fg" data-g="' + esc(c[0]) + '">' + esc(c[1]) + '</button>'; }).join('') + '</div>';
-      var fit = function (m) { var lg = lgById(m.lg); return !g || (g === 'mis' ? mineIn(m) : lg && lg.g === g); };
-      var list = all.filter(fit);
+    var lg = futLeagues()[0], tab = fut.tab || 'partidos';
+    return Promise.all([loadFut(), tab === 'tabla' ? loadTable(lg.id) : null]).then(function (r) {
+      var all = r[0], now = Date.now(), mine = myTeams(), g = fut.g === 'mis' && mine.length ? 'mis' : '';
+      var html = '<div class="pad fhead"><div><h1>' + esc(lg.n) + '</h1><p class="note">Todos los partidos se ven en Disney+ Premium (ESPN)</p></div><div class="facts">' + disneyBtn() +
+        '<button class="btn sm" data-act="teams">' + ic('star') + (mine.length ? 'Mis equipos (' + mine.length + ')' : 'Mis equipos') + '</button></div></div>' +
+        '<div class="seg" role="tablist"><button role="tab" data-act="ftab" data-t="partidos"' + (tab === 'partidos' ? ' class="on" aria-selected="true"' : '') + '>Partidos</button><button role="tab" data-act="ftab" data-t="tabla"' + (tab === 'tabla' ? ' class="on" aria-selected="true"' : '') + '>Tabla</button></div>';
+      if (tab === 'tabla') return html + tableHTML(r[1], lg);
+      if (mine.length) html += '<div class="chips"><button class="chip' + (!g ? ' on' : '') + '" data-act="fg" data-g="">Todos</button><button class="chip' + (g ? ' on' : '') + '" data-act="fg" data-g="mis">' + ic('star') + 'Mis equipos</button></div>';
+      var list = all.filter(function (m) { return !g || mineIn(m); });
       var live = list.filter(function (m) { return m.st === 'in'; });
       var next = list.filter(function (m) { return m.st === 'pre' && m.at > now - 3 * 3600000 && m.at - now < 21 * 864e5; });
-      var past = list.filter(function (m) { return m.st === 'post' && now - m.at < 8 * 864e5; }).reverse();
-      var html = '<div class="pad fhead"><h1>Fútbol</h1><button class="btn sm" data-act="teams">' + ic('star') + (mine.length ? 'Mis equipos (' + mine.length + ')' : 'Elige tus equipos') + '</button></div>' + chips;
-      if (mine.length && !g) html += '<div class="myteams pad">' + mine.map(function (t) { return '<span>' + crest(t, 20) + esc(t.n) + '</span>'; }).join('') + '</div>';
+      var past = list.filter(function (m) { return m.st === 'post' && now - m.at < 9 * 864e5; }).reverse();
       if (live.length) html += '<section class="mday"><h3><span class="ldot"></span>En vivo ahora</h3>' + live.map(matchRow).join('') + '</section>';
       var day = '', block = '';
-      next.slice(0, g ? 200 : 120).forEach(function (m) {
+      next.slice(0, 80).forEach(function (m) {
         var d = dayLabel(m.at);
         if (d !== day) { if (block) html += block + '</section>'; day = d; block = '<section class="mday"><h3>' + esc(d) + '</h3>'; }
         block += matchRow(m);
       });
       if (block) html += block + '</section>';
-      if (!live.length && !next.length) {
-        html += '<div class="empty" style="padding-top:30px">' + ic('ball') + '<h3>' + (g === 'Colombia' ? 'La Liga BetPlay está en vacaciones' : g === 'mis' ? 'Tus equipos no tienen partidos programados' : g === 'Selección' ? 'La Selección no tiene partidos programados' : 'No hay partidos programados') + '</h3><p>' +
-          (g === 'Colombia' ? 'Vuelve con el torneo de inicio de año. Los partidos aparecerán aquí apenas se programen.' : 'Los partidos aparecen aquí apenas se programan.') + '</p></div>';
-      }
-      if (past.length) html += '<section class="mday past"><h3>Resultados recientes</h3>' + past.slice(0, g ? 30 : 15).map(matchRow).join('') + '</section>';
-      html += '<p class="note pad futnote" style="margin-top:22px">Horarios en tu hora local. «Dónde verlo» es la guía habitual de cada torneo en Colombia: los derechos cambian, confírmalo en la app antes del partido. Datos: ESPN' + (fut.slow ? ', actualizados cada hora' : '') + '.</p>';
+      if (!live.length && !next.length) html += '<div class="empty" style="padding-top:30px">' + ic('ball') + '<h3>' + (g ? 'Tus equipos no tienen partidos programados' : 'No hay partidos programados') + '</h3><p>Los partidos aparecen aquí apenas se programan.</p></div>';
+      if (past.length) html += '<section class="mday past"><h3>Resultados</h3>' + past.slice(0, 30).map(matchRow).join('') + '</section>';
+      html += '<p class="note pad futnote" style="margin-top:22px">Horarios en tu hora local. Datos: ESPN' + (fut.slow ? ', actualizados cada hora' : '') + '.</p>';
       return html;
     }).then(function (h) { setTimeout(refreshLive, 0); return h; });
   };
+  function tableHTML(t, lg) {
+    if (!t || !t.rows || !t.rows.length) return '<div class="empty">' + ic('ball') + '<h3>No se pudo cargar la tabla</h3><p>Revisa tu conexión e inténtalo de nuevo.</p></div>';
+    var zones = [];
+    var rows = t.rows.map(function (x) {
+      if (x.z && !zones.some(function (z) { return z[0] === x.z; })) zones.push([x.z, x.zc]);
+      return '<div class="trow' + (isMine(x.id) ? ' mine' : '') + '" style="--zc:' + esc(x.zc || 'transparent') + '"><span class="tr">' + x.r + '</span><span class="tt">' + crest({ n: x.n, logo: x.logo }, 24) + '<b>' + esc(x.n) + '</b></span>' +
+        '<span>' + x.pj + '</span><span class="wide">' + x.g + '</span><span class="wide">' + x.e + '</span><span class="wide">' + x.p + '</span><span class="wide">' + x.gf + ':' + x.gc + '</span><span>' + (x.dg > 0 ? '+' : '') + x.dg + '</span><span class="tp">' + x.pts + '</span>' + formDots(formOf(x.id, lg.id)) + '</div>';
+    }).join('');
+    return '<div class="ltable pad"><div class="trow th"><span class="tr">#</span><span class="tt">Equipo</span><span>PJ</span><span class="wide">G</span><span class="wide">E</span><span class="wide">P</span><span class="wide">Goles</span><span>DG</span><span class="tp">Pts</span><span class="fdots">Últimos 5</span></div>' + rows + '</div>' +
+      '<div class="pad zleg">' + zones.map(function (z) { return '<span><i style="background:' + esc(z[1]) + '"></i>' + esc(z[0]) + '</span>'; }).join('') + '</div>' +
+      '<p class="note pad">' + esc(t.season ? 'Temporada ' + t.season : '') + ' · PJ jugados · DG diferencia de goles · Datos: ESPN.</p>';
+  }
   function matchById(id) { return (fut.m || []).filter(function (m) { return m.id === id; })[0]; }
-  function openMatch(id) {
+  var msheet = { id: null, tab: '', timer: 0 };
+  function openMatch(id, keepTab) {
     var m = matchById(id); if (!m) return;
+    clearTimeout(msheet.timer);
+    if (!keepTab || msheet.id !== id) msheet.tab = '';
+    msheet.id = id;
     var lg = lgById(m.lg), sc = m.st !== 'pre';
     var teamBtn = function (t) { return '<button class="tsel' + (isMine(t.id) ? ' on' : '') + '" data-act="team" data-id="' + esc(t.id) + '" data-n="' + esc(t.n) + '" data-logo="' + esc(t.logo) + '">' + crest(t, 56) + '<b>' + esc(t.full || t.n) + '</b><small>' + ic('star') + (isMine(t.id) ? 'Tu equipo' : 'Seguir') + '</small></button>'; };
-    var where = m.st === 'post' ? '' : '<h3 class="pad mt">Dónde verlo</h3><div class="pad wlist">' + tvOf(m).map(function (w) {
-      var a = w.app && appById(w.app), chI = -1;
-      if (w.ch) CHANNELS.forEach(function (c, i) { if (c.n === w.ch) chI = i; });
-      return (a ? '<a class="btn main" href="' + esc(a.u) + '" target="_blank" rel="noopener">' + ic('play') + 'Abrir ' + esc(a.n) + '</a>' : '') +
-        (chI >= 0 ? '<button class="btn" data-act="golive" data-i="' + chI + '">' + ic('tv') + 'Canal RCN en Kinora</button>' : '') +
-        '<p class="note">' + esc(w.n) + (w.app ? (owns(w.app) ? ' · está entre tus apps.' : ' · no está entre tus apps.') : '') + (w.ant ? ' Gratis en HD por la antena digital (TDT) de tus TVs. RCN también suele transmitir en su señal en línea.' : '') + ' Confírmalo antes del partido: los derechos pueden cambiar.</p>';
-    }).join('') + '</div>';
-    openLayer('<div class="msheet"><p class="mlg">' + esc(lg ? lg.n : '') + (m.note ? ' · ' + esc(m.note) : '') + '</p>' +
+    var head = '<div class="msheet"><p class="mlg">' + esc(lg ? lg.n : '') + (m.note ? ' · ' + esc(m.note) : '') + '</p>' +
       '<div class="mvs">' + teamBtn(m.h) + '<div class="mscore">' + (sc ? '<b>' + esc(m.h.g) + ' – ' + esc(m.a.g) + '</b>' + statusOf(m) : '<b>' + esc(hm(m.at)) + '</b>') + '<small>' + esc(dayLabel(m.at)) + '</small></div>' + teamBtn(m.a) + '</div>' +
-      (m.venue ? '<p class="note center">' + esc(m.venue) + '</p>' : '') + where +
-      (m.st === 'pre' ? '<div class="pad mt"><button class="btn" data-act="mics" data-id="' + esc(m.id) + '">' + ic('cal') + 'Agregar a mi calendario</button></div>' : '') + '</div>');
+      '<div id="mbody"><p class="note center" style="margin-top:24px">Cargando el partido…</p></div></div>';
+    if ($layer.hidden || !$layer.querySelector('.msheet')) openLayer(head); else { var y = $layer.scrollTop; openLayer(head); $layer.scrollTop = y; }
+    Promise.all([loadSum(m, keepTab), loadTable(m.lg)]).then(function (r) {
+      if (msheet.id !== id || $layer.hidden) return;
+      var box = document.getElementById('mbody'); if (box) box.innerHTML = matchBody(m, r[0], r[1]);
+      if (m.st === 'in') msheet.timer = setTimeout(function () { // en vivo: marcador y jugadas cada minuto
+        if (msheet.id !== id || $layer.hidden) return;
+        Promise.all([espnMonth(lg, ym(new Date(m.at))), null]).then(function (x) { (x[0] || []).forEach(function (u) { if (u.id === id) { var i = fut.m.indexOf(m); if (i >= 0) fut.m[i] = u; } }); openMatch(id, true); });
+      }, 60000);
+    });
+  }
+  var STAT_ROWS = [['possessionPct', 'Posesión', '%'], ['totalShots', 'Remates'], ['shotsOnTarget', 'Remates al arco'], ['wonCorners', 'Tiros de esquina'], ['foulsCommitted', 'Faltas'], ['yellowCards', 'Tarjetas amarillas'], ['redCards', 'Tarjetas rojas'], ['offsides', 'Fueras de juego'], ['saves', 'Atajadas'], ['accuratePasses', 'Pases completados'], ['passPct', 'Precisión de pase', 'pct']];
+  function matchBody(m, d, t) {
+    var tabs = m.st === 'pre' ? [['previa', 'Previa']] : [['resumen', 'Resumen'], ['alineaciones', 'Alineaciones'], ['estadisticas', 'Estadísticas'], ['minuto', 'Minuto a minuto']];
+    if (d && d.lu && d.lu.some(function (l) { return l.pl.length; }) && m.st === 'pre') tabs.push(['alineaciones', 'Alineaciones']);
+    var tab = msheet.tab && tabs.some(function (x) { return x[0] === msheet.tab; }) ? msheet.tab : tabs[0][0];
+    var html = tabs.length > 1 ? '<div class="chips mtabs">' + tabs.map(function (x) { return '<button class="chip' + (x[0] === tab ? ' on' : '') + '" data-act="mtab" data-t="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' : '';
+    var side = function (id) { return id === m.h.id ? 'h' : 'a'; };
+    if (!d && tab !== 'previa') html += '<p class="note pad" style="margin-top:16px">ESPN todavía no tiene el detalle de este partido.</p>';
+    else if (tab === 'resumen') {
+      var ev = d.ev || [];
+      html += ev.length ? '<div class="tline pad">' + ev.map(function (e) {
+        if (/^(halftime|end-regular-time)/.test(e.t)) return '<div class="tsep">' + esc(e.t === 'halftime' ? 'Descanso' : 'Final del tiempo reglamentario') + '</div>';
+        var icon = e.g ? '⚽' : /red/.test(e.t) ? '🟥' : /yellow/.test(e.t) ? '🟨' : /substitution/.test(e.t) ? '⇄' : '•';
+        var who = /substitution/.test(e.t) ? '<b data-i="' + icon + '">' + esc(e.p[0] || '') + '</b><small>Sale ' + esc(e.p[1] || '') + '</small>' : '<b data-i="' + icon + '">' + esc(e.p[0] || e.tx) + '</b><small>' + esc(e.g ? (e.p[1] ? 'Asistencia de ' + e.p[1] : e.tx) : e.tx) + '</small>';
+        return '<div class="tev ' + side(e.tm) + (e.g ? ' goal' : '') + '"><span class="tmin">' + esc(e.m) + '</span><span class="tic" aria-hidden="true">' + icon + '</span><span class="twho">' + who + '</span></div>';
+      }).join('') + '</div>' : '<p class="note pad" style="margin-top:16px">Todavía no hay goles ni tarjetas.</p>';
+      if (d.vd && d.vd.u && m.st === 'post') html += '<div class="pad mt"><a class="vlink" href="' + esc(d.vd.u) + '" target="_blank" rel="noopener">' + (d.vd.img ? '<img alt="" loading="lazy" src="' + esc(d.vd.img) + '">' : '') + '<span><small>Resumen en video · ESPN</small><b>' + esc(d.vd.h) + '</b></span></a></div>';
+    } else if (tab === 'alineaciones') {
+      html += '<div class="lineups pad">' + [m.h, m.a].map(function (tm) {
+        var l = (d.lu || []).filter(function (x) { return x.id === tm.id; })[0];
+        if (!l || !l.pl.length) return '<div><h4>' + esc(tm.n) + '</h4><p class="note">Sin alineación todavía.</p></div>';
+        var xi = l.pl.filter(function (p) { return p.s; }).sort(function (a, b) { return a.fp - b.fp; }), bench = l.pl.filter(function (p) { return !p.s; });
+        var li = function (p) { return '<li><span class="jn">' + esc(p.j) + '</span>' + esc(p.n) + '<small>' + esc(p.pos) + (p.o ? ' · salió' : '') + (p.i ? ' · entró' : '') + '</small></li>'; };
+        return '<div><h4>' + esc(tm.n) + (l.f ? ' <small>' + esc(l.f) + '</small>' : '') + '</h4><ul>' + xi.map(li).join('') + '</ul>' + (bench.length ? '<h5>Suplentes</h5><ul class="bench">' + bench.map(li).join('') + '</ul>' : '') + '</div>';
+      }).join('') + '</div>';
+    } else if (tab === 'estadisticas') {
+      var sh = ((d.st || []).filter(function (x) { return x.id === m.h.id; })[0] || {}).s || {}, sa = ((d.st || []).filter(function (x) { return x.id === m.a.id; })[0] || {}).s || {};
+      var rowsS = STAT_ROWS.filter(function (r) { return sh[r[0]] != null && sa[r[0]] != null; }).map(function (r) {
+        var a = parseFloat(sh[r[0]]) || 0, b = parseFloat(sa[r[0]]) || 0, fmt = function (v) { return r[2] === 'pct' ? Math.round(v * 100) + '%' : r[2] === '%' ? Math.round(v) + '%' : String(v); };
+        var pa = a + b ? a / (a + b) * 100 : 50;
+        return '<div class="srow"><div class="sv"><b class="' + (a > b ? 'hi' : '') + '">' + fmt(a) + '</b><span>' + esc(r[1]) + '</span><b class="' + (b > a ? 'hi' : '') + '">' + fmt(b) + '</b></div><div class="sbar"><i style="width:' + pa.toFixed(1) + '%"></i></div></div>';
+      }).join('');
+      html += rowsS ? '<div class="stats pad"><div class="sv sh"><b>' + esc(m.h.n) + '</b><span></span><b>' + esc(m.a.n) + '</b></div>' + rowsS + '</div>' : '<p class="note pad" style="margin-top:16px">Las estadísticas aparecen cuando empieza el partido.</p>';
+    } else if (tab === 'minuto') {
+      html += (d.cm || []).length ? '<ul class="mam pad">' + d.cm.map(function (c) { return '<li><span class="tmin">' + esc(c.m) + '</span><span>' + esc(c.x) + '</span></li>'; }).join('') + '</ul>' : '<p class="note pad" style="margin-top:16px">Sin relato todavía.</p>';
+    } else { // previa
+      html += '<h3 class="pad mt">Cómo llegan</h3><div class="pad prev">' + [m.h, m.a].map(function (tm) {
+        var f = d && (d.fo || []).filter(function (x) { return x.id === tm.id; })[0], l = f ? f.r : formOf(tm.id, m.lg);
+        var pos = t && t.rows ? t.rows.filter(function (x) { return x.id === tm.id; })[0] : null;
+        return '<div class="prow">' + crest(tm, 28) + '<span class="pn"><b>' + esc(tm.n) + '</b><small>' + (pos ? pos.r + '.º en la tabla · ' + pos.pts + ' pts' : '') + '</small></span>' + formDots(l) + '</div>';
+      }).join('') + '</div>';
+      if (d && d.ve) html += '<p class="note pad">Estadio: ' + esc(d.ve) + '</p>';
+    }
+    if (m.st !== 'post') html += '<h3 class="pad mt">Dónde verlo</h3><div class="pad wlist">' + disneyBtn() + '<p class="note">Todos los partidos de la Premier League se ven en Disney+ Premium (ESPN)' + (owns('disney') ? ', que está entre tus apps.' : '.') +
+      ' En los datos públicos no viene el canal exacto (ESPN, ESPN 2…): Disney+ lo muestra en su sección de deportes.</p></div>';
+    if (m.st === 'pre') html += '<div class="pad mt"><button class="btn" data-act="mics" data-id="' + esc(m.id) + '">' + ic('cal') + 'Agregar a mi calendario</button></div>';
+    return html;
   }
   function icsDownload(name, cal, ev) {
     var ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Kinora//ES\r\nCALSCALE:GREGORIAN\r\nX-WR-CALNAME:' + icsEscape(cal) + '\r\n' + ev.join('\r\n') + '\r\nEND:VCALENDAR\r\n';
@@ -1629,11 +1728,11 @@
       '\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:' + icsEscape(m.h.n + ' vs ' + m.a.n + ' empieza en 15 minutos') + '\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT';
   }
   function openTeams(tab) {
-    tab = tab || 'col.1';
+    tab = tab || FUT_ON[0];
     var mine = myTeams();
     var head = '<div class="pad"><h2 style="margin:18px 0 4px">Tus equipos</h2><p class="note" style="margin:0">Aparecen primero en el inicio y en la agenda, y te avisamos el día que juegan.</p></div>' +
       (mine.length ? '<div class="pad mt"><button class="btn sm" data-act="teamsics">' + ic('cal') + 'Sus partidos en mi calendario</button></div>' : '') +
-      '<div class="chips">' + [['sel', 'Selección']].concat(TEAM_LEAGUES).map(function (t) { return '<button class="chip' + (tab === t[0] ? ' on' : '') + '" data-act="teamtab" data-t="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
+      '<div class="chips">' + TEAM_LEAGUES.filter(function (t) { return FUT_ON.indexOf(t[0]) >= 0; }).map(function (t) { return '<button class="chip' + (tab === t[0] ? ' on' : '') + '" data-act="teamtab" data-t="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
     var grid = function (ts) { return '<div class="tgrid pad">' + ts.map(function (t) { return '<button class="tsel sm' + (isMine(t.id) ? ' on' : '') + '" data-act="team" data-id="' + esc(t.id) + '" data-n="' + esc(t.n) + '" data-logo="' + esc(t.logo) + '">' + crest(t, 40) + '<b>' + esc(t.n) + '</b></button>'; }).join('') + '</div>'; };
     if (tab === 'sel') { openLayer(head + grid([SELECCION]), 'sheet'); return; }
     openLayer(head + '<div class="pad note">Cargando equipos…</div>', 'sheet');
@@ -2011,7 +2110,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 21; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 23; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2055,6 +2154,8 @@
       case 'follow': if (cur) toggleFollow(cur, el); break;
       case 'ics': calendarFile(); break;
       case 'fg': fut.g = el.getAttribute('data-g'); route(); break;
+      case 'ftab': fut.tab = el.getAttribute('data-t'); route(); break;
+      case 'mtab': msheet.tab = el.getAttribute('data-t'); openMatch(msheet.id, true); break;
       case 'match': openMatch(el.getAttribute('data-id')); break;
       case 'teams': openTeams(); break;
       case 'teamtab': openTeams(el.getAttribute('data-t')); break;
