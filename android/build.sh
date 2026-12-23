@@ -16,6 +16,6 @@ javac -nowarn --release 8 -classpath "$JAR" -d "$OUT/classes" $(find src "$OUT/g
 "$BT/dx" --dex --min-sdk-version=21 --output="$OUT/classes.dex" "$OUT/classes"
 (cd "$OUT" && aapt add base.apk classes.dex >/dev/null)
 zipalign -f 4 "$OUT/base.apk" "$OUT/aligned.apk"
-apksigner sign --ks "${KEYSTORE:?falta KEYSTORE}" --ks-pass "env:KEYPASS" --ks-key-alias kinora --out ../tv.apk "$OUT/aligned.apk"
+apksigner sign --v4-signing-enabled false --ks "${KEYSTORE:?falta KEYSTORE}" --ks-pass "env:KEYPASS" --ks-key-alias kinora --out ../tv.apk "$OUT/aligned.apk"
 apksigner verify ../tv.apk && ls -l ../tv.apk
 rm -rf "$OUT"
