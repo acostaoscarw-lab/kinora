@@ -1,6 +1,6 @@
 /* Navegación con control remoto (flechas / D-pad) para Samsung, LG, Android TV y teclado. */
 (function () {
-  var SEL = 'a[href],button:not([disabled]),input,select,[tabindex="0"]';
+  var SEL = 'a[href],button:not([disabled]),input,select,textarea,summary,[tabindex="0"]';
   var DIRS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Left: 'l', Right: 'r', Up: 'u', Down: 'd' };
   var KEYCODES = { 37: 'l', 38: 'u', 39: 'r', 40: 'd' };
   var BACK = { 8: 1, 27: 1, 461: 1, 10009: 1 }; // Backspace, Esc, LG back, Samsung back
@@ -12,6 +12,10 @@
   function visible(el) {
     var r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
+    // lo que está dentro de un desplegable cerrado no se puede enfocar (antes el foco se quedaba trabado)
+    for (var d = el.parentNode; d && d !== document; d = d.parentNode) {
+      if (d.tagName === 'DETAILS' && !d.open && !(el.tagName === 'SUMMARY' && el.parentNode === d)) return false;
+    }
     var s = getComputedStyle(el);
     return s.visibility !== 'hidden' && s.display !== 'none';
   }
@@ -44,13 +48,20 @@
       var score = Math.max(main, 0) + cross * (dir === 'u' || dir === 'd' ? 0.6 : 3);
       if (score < bestScore) { bestScore = score; best = el; }
     }
-    if (best) focus(best);
+    if (best) { focus(best); return; }
+    // nada más abajo/arriba para enfocar: desplaza la pantalla para que se vea el resto del texto
+    if (dir === 'd' || dir === 'u') {
+      var box = scope() === document.body ? null : scope(), h = (box ? box.clientHeight : window.innerHeight) * 0.6 * (dir === 'd' ? 1 : -1);
+      if (box) box.scrollBy({ top: h, behavior: 'smooth' }); else window.scrollBy({ top: h, behavior: 'smooth' });
+    }
   }
   function focus(el) {
     var prev = document.querySelector('.kf');
     if (prev) prev.classList.remove('kf');
     el.classList.add('kf');
     el.focus({ preventScroll: true });
+    var slide = el.closest && el.closest('.slide'); // carrusel destacado: mostrar la diapositiva del botón elegido
+    if (slide && slide.parentNode) { slide.parentNode.scrollTo({ left: slide.offsetLeft, behavior: 'smooth' }); return; }
     try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
     catch (e) { el.scrollIntoView(false); }
   }
