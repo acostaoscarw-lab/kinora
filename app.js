@@ -2107,6 +2107,8 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') syncNow(); });
   setInterval(function () { if (document.visibilityState === 'visible') syncNow(); }, 60000);
   // al abrir: «¿Quién va a ver?» y luego la intro (el toque permite el sonido)
+  // Dentro de la app de Kinora para Android TV / Chromecast (ver android/): sin calendario ni compartir
+  if (/KinoraTV\//.test(navigator.userAgent)) document.documentElement.classList.add('ktv');
   var hlsP = null;
   function loadHls() { // hls.js (400 KB) solo hace falta en navegadores sin HLS nativo: se carga después de abrir la app
     if (window.Hls) return Promise.resolve();

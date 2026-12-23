@@ -91,6 +91,14 @@ La pestaña **Fútbol** muestra la agenda de los próximos 21 días y los result
 - **Mis equipos**: se eligen con la estrella; aparecen primero en el inicio, la app avisa el día que juegan y sus partidos se pueden pasar al calendario con alarma 15 minutos antes. Se sincronizan con la nube.
 - Los datos vienen de la API pública de ESPN. Si el navegador no logra leerla, la app usa `futbol.json`, que GitHub Actions publica cada hora en la rama `epg` (`tools/futbol.mjs`).
 
+## App para Android TV y Chromecast con Google TV
+
+`android/` es una app pequeña (unos 80 KB) que muestra Kinora a pantalla completa y abre «Ver en Netflix», «Ver en Disney+», YouTube, etc. en la app oficial del TV. El contenido sigue viniendo de GitHub Pages, así que se actualiza solo; la app casi nunca hay que reinstalarla.
+
+Instalar en el TV: en Google Play del TV instala **Downloader** (de AFTVnews). Luego en Ajustes → Sistema → Información, presiona 7 veces «Compilación del SO de Android TV» para activar las opciones de desarrollador, y en Ajustes → Apps → Seguridad y restricciones → Fuentes desconocidas activa Downloader. En Downloader escribe `https://acostaoscarw-lab.github.io/kinora/tv.apk` e instala.
+
+Compilar: `android/build.sh` (ver el encabezado del script). La clave de firma no está en el repositorio: una versión firmada con otra clave obliga a desinstalar la anterior antes de instalarla.
+
 ## Siguientes pasos posibles
 
 1. App nativa para Android TV / Google TV y Samsung (Tizen) / LG (webOS) para la tienda de cada TV.

@@ -706,3 +706,4 @@ h3.mt{font-size:16px;margin-bottom:10px}
   .cta .btn.follow.on{background:var(--ink);color:var(--bg)}
 }
 .sbox input:focus,.sbox input:focus-visible{outline:none}
+.ktv [data-act=ics],.ktv [data-act=mics],.ktv [data-act=teamsics],.ktv [data-act=share]{display:none!important}
