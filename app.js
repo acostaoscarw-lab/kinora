@@ -611,6 +611,7 @@
     if (!S.onb) { onboarding(); return; }
     if (isKid() && /^(en-vivo|futbol)$/.test(current())) { location.replace('#inicio'); return; }
     var h = current(), raw = (location.hash || '').slice(1);
+    document.body.setAttribute('data-route', h);
     if (raw === 'clasicos') ex.t = 'ia'; else if (raw === 'peliculas') ex.t = 'movie'; else if (raw === 'series') ex.t = 'tv'; else if (raw === 'gratis') ex.free = true;
     drawNav();
     if (h !== 'en-vivo') stopLive();
@@ -667,16 +668,18 @@
       // con tráileres (TMDB), la portada arranca con lo más visto de hoy; la película de Kinora va segunda
       hero = S.key && hero.length ? [hero[0], feat].concat(hero.slice(1)) : [feat].concat(hero);
       var html = heroHTML(hero.slice(0, 6), tonightHTML(follows));
-      if (tvLike() && !S.sync && window.KinoraCloud && S.pairHide !== true) html = '<section class="row pairrow">' + pairHTML(true).replace('</div>', '') + '<button class="btn ghost sm" data-act="pairhide">Ahora no</button></div></section>' + html;
+      var pairRow = tvLike() && !S.sync && window.KinoraCloud && S.pairHide !== true ? '<section class="row pairrow">' + pairHTML(true).replace('</div>', '') + '<button class="btn ghost sm" data-act="pairhide">Ahora no</button></div></section>' : '';
       var apps = APPS.filter(function (a) { return owns(a.id); });
-      html += '<section class="row"><button class="tonight" data-act="tonight">' + ic('spark') + '<span class="grow"><b>¿Qué vemos hoy?</b><small>Tres respuestas, tres opciones de tus apps. También para votar en familia.</small></span>' + ic('next') + '</button></section>';
+      var cont = continueRow(), top10 = topRow(o.top || []), rest = o.rows || '', first = cont || top10;
+      if (!first) { var cut = rest.indexOf('</section>'); if (cut > 0) { first = rest.slice(0, cut + 10); rest = rest.slice(cut + 10); } }
+      html += first.replace('<section class="row', '<section class="row lift') + pairRow;
       if (!isKid()) html += todayRow(follows);
-      html += continueRow();
-      html += topRow(o.top || []);
+      html += '<section class="row"><button class="tonight" data-act="tonight">' + ic('spark') + '<span class="grow"><b>¿Qué vemos hoy?</b><small>Tres respuestas, tres opciones de tus apps. También para votar en familia.</small></span>' + ic('next') + '</button></section>';
+      if (cont) html += top10;
       var mine = forYou(shows);
       if (mine.length >= 4) html += row(prof().name && prof().name !== 'Yo' ? 'Para ti, ' + prof().name : 'Para ti', mine);
       if (!S.key) html += '<section class="row"><a class="cta-card" href="#perfil"><b>Activa las películas de estreno</b><span>Netflix, Disney+, HBO Max, Prime y gratis en Pluto TV, ViX y Tubi: qué ver y dónde. Gratis, 2 minutos.</span></a></section>';
-      html += o.rows;
+      html += rest;
       html += row('Películas Kinora', filmsOf('kin').map(filmItem));
       var l = myList();
       if (l.length) html += row('Mi lista', l.map(fixOld), { more: '#mi-lista' });
@@ -1243,12 +1246,12 @@
       var groups = [];
       allCh.forEach(function (c) { if (groups.indexOf(c.g) < 0) groups.push(c.g); });
       var list = allCh.map(function (c, i) { return i; }).filter(function (i) { return !liveG || allCh[i].g === liveG; });
-      return '<div class="livewrap"><div class="stage idle" id="stage">' + stageEmpty() + '</div><div>' +
+      return '<div class="livewrap"><div class="stagecol"><div class="stage idle" id="stage">' + stageEmpty() + '</div><p class="later" id="later">' + laterLine(S.lastCh != null && allCh[S.lastCh] ? S.lastCh : 0) + '</p></div><div><h2 class="lnow">Lo que dan ahora</h2>' +
         '<div class="chips" style="padding-left:0;padding-right:0">' + '<button class="chip' + (!liveG ? ' on' : '') + '" data-act="lg" data-g="">Todos</button>' +
         groups.map(function (g) { return '<button class="chip' + (g === liveG ? ' on' : '') + '" data-act="lg" data-g="' + esc(g) + '">' + esc(g) + '</button>'; }).join('') + '</div>' +
         '<div class="chlist">' + list.map(function (i) {
           var c = allCh[i];
-          return '<button class="ch" data-act="play" data-i="' + i + '" id="ch' + i + '" data-ambc="' + esc(c.c) + '"><span class="lg" style="background:' + esc(c.c) + '">' + esc(c.k || initials(c.n)) + '</span><span class="grow"><b>' + esc(c.n) + '</b><small>' + esc(nowLine(c.ep, c.g)) + '</small></span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>';
+          return '<button class="ch" data-act="play" data-i="' + i + '" id="ch' + i + '" data-ambc="' + esc(c.c) + '" style="--chc:' + esc(c.c) + '"><span class="lg" style="background:' + esc(c.c) + '">' + esc(c.k || initials(c.n)) + '</span><span class="grow"><b>' + esc(c.n) + '</b><small>' + esc(nowLine(c.ep, c.g)) + '</small>' + chProg(c) + '</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>';
         }).join('') + '</div>' +
         (EPG ? '<section class="guide"><h3>Guía de TV</h3>' + CHANNELS.map(function (c, i) { return c.ep ? guideRow(c, i) : ''; }).join('') + TDT.map(function (c) { return guideRow(c, null); }).join('') +
           '<p class="note">«Antena»: la programación completa de Caracol y Canal Capital (y también RCN y Canal 1) se ve gratis en HD por la antena digital (TDT) de tus TVs Samsung y LG. Conecta una antena UHF y en el TV ve a Fuente → TV → Búsqueda automática de canales.</p></section>'
@@ -1267,15 +1270,30 @@
     var a = onAir(c.ep); if (!a || !a.now) return c.g;
     return a.now.t + ' · hasta ' + hhmm(a.now.e) + (a.next ? ' · Luego: ' + a.next.t : '');
   }
-  function stageEmpty() {
-    return '<video id="vid" playsinline controls hidden></video><div class="ov2" id="ov2"><div>' + ic('tv') + '<h3>Elige un canal</h3>' +
-      (S.lastCh != null && CHANNELS[S.lastCh] ? '<button class="btn acc" data-act="play" data-i="' + S.lastCh + '">' + ic('play') + 'Continuar con ' + esc(CHANNELS[S.lastCh].n) + '</button>' : '') + '</div></div>';
+  function chProg(c) { var a = onAir(c.ep); return a && a.now ? '<i class="chprog"><b style="width:' + a.pct + '%"></b></i>' : ''; }
+  function laterLine(i) { var c = allCh[i] || CHANNELS[i], a = c && onAir(c.ep); return a && a.next ? 'Luego en ' + esc(c.n) + ': <b>' + esc(a.next.t) + '</b> a las ' + esc(hm(a.next.s * 1000)) : ''; }
+  function stagePreview(i) { // vista previa del canal elegido antes de darle play (como la maqueta)
+    var c = allCh[i] || CHANNELS[i]; if (!c) return '';
+    var a = onAir(c.ep), mins = a && a.now ? Math.max(1, Math.round((a.now.e - Date.now() / 1000) / 60)) : 0;
+    return '<button class="prev" data-act="play" data-i="' + i + '" style="--cc:' + esc(c.c) + '" aria-label="Ver ' + esc(c.n) + '"><span class="livepill">EN VIVO</span><span class="biglg">' + esc(c.k || initials(c.n)) + '</span>' +
+      '<span class="pv"><b>' + esc(c.n) + '</b><small>' + (a && a.now ? 'Ahora: ' + esc(a.now.t) + ' · termina en ' + mins + ' min' : esc(c.g)) + '</small></span><span class="pvplay">' + ic('play') + '</span></button>';
   }
+  function stageEmpty() {
+    var i = S.lastCh != null && (allCh[S.lastCh] || CHANNELS[S.lastCh]) ? S.lastCh : 0;
+    return '<video id="vid" playsinline controls hidden></video><div class="ov2" id="ov2">' + stagePreview(i) + '</div>';
+  }
+  document.addEventListener('focusin', function (e) { // al recorrer la lista con el control, la vista previa muestra ese canal
+    var ch = e.target.closest && e.target.closest('.chlist .ch'), st = document.getElementById('stage');
+    if (!ch || !st || !st.classList.contains('idle')) return;
+    var i = +ch.getAttribute('data-i'), ov = document.getElementById('ov2'), lt = document.getElementById('later');
+    if (ov) ov.innerHTML = stagePreview(i); if (lt) lt.innerHTML = laterLine(i);
+  });
   function play(i) {
     var c = allCh[i], st = document.getElementById('stage');
     if (!c || !st) return;
     stopLive();
     st.classList.remove('idle');
+    var ltl = document.getElementById('later'); if (ltl) ltl.innerHTML = laterLine(i);
     setTimeout(function () { var nb = st.querySelector('.nowbar'); if (nb && !nb.querySelector('.sendtv') && i < CHANNELS.length) nb.insertAdjacentHTML('beforeend', sendBtn('data-i="' + i + '"')); }, 0);
     ambTok++; setAmb(hexRGB(c.c) || AMB0);
     playing = i;
@@ -2186,6 +2204,7 @@
       var more = document.getElementById('ixmore');
       if (more) { var fx = filmById(id), gk = ''; IAG.forEach(function (g) { if (g[0] && fx.g.indexOf(g[1]) >= 0 && !gk) gk = g[0]; });
         iaSearch({ g: gk, rows: 30 }).then(function (l) { if (document.body.contains(more)) more.innerHTML = row('Más clásicos' + (gk ? ' de ' + fx.g[0].toLowerCase() : ''), l.filter(function (x) { return x.id !== id; }).slice(0, 20).map(filmItem)); }).catch(function () {}); }
+      loadEps(dlg);
       setTimeout(function () { var b = $layer.querySelector('.cta .btn'); if (b && !('ontouchstart' in window)) b.focus(); }, 30);
     }).catch(function (e) { if (!$layer.hidden) $layer.querySelector('[role=dialog]').innerHTML = '<div style="padding-top:70px">' + errBox(e) + '</div>'; });
   }
@@ -2360,7 +2379,8 @@
         castHTML(cast) + (seasons.length ? '<h3 style="margin-top:24px">Temporadas</h3><div class="seasons">' + seasons.map(function (x) { return '<span>T' + x.number + (x.episodeOrder ? ' <small>· ' + x.episodeOrder + ' ep</small>' : '') + '</span>'; }).join('') + '</div>' : '') + '</div>' +
         '<div><h3>Dónde ver</h3><div class="prov">' + (a ? '<div class="pgroup"><small>' + (owns(a.id) ? 'En tus apps' : 'Disponible en') + '</small><div class="plist">' + provBtn(a.n, null, a, owns(a.id), it.title) + '</div></div>'
           : it.plat ? '<div class="pgroup"><small>Canal original</small><div class="plist"><span class="pbtn"><i style="background:#444">' + esc(initials(it.plat)) + '</i>' + esc(it.plat) + '</span></div></div>' : '') +
-        '<p class="note">La disponibilidad cambia por país. <a href="' + esc(jw(it.title)) + '" target="_blank" rel="noopener">Ver todas las opciones en JustWatch</a></p></div></div></div></div>';
+        '<p class="note">La disponibilidad cambia por país. <a href="' + esc(jw(it.title)) + '" target="_blank" rel="noopener">Ver todas las opciones en JustWatch</a></p></div></div></div></div>' +
+        '<div id="epsrow" data-tvm="' + esc(id) + '"></div>';
     });
   }
   function detailTmdb(id, t) {
@@ -2385,8 +2405,31 @@
       return headHTML(it, it.back, meta) + ctaHTML(it, best ? { name: best.provider_name, link: wp.link } : null) +
         '<div class="dcols"><div><h3>Sinopsis</h3><p class="ov">' + (esc(d.overview) || '<span class="note">Sin sinopsis en español.</span>') + '</p>' + castHTML(cast) + '</div>' +
         '<div><h3>Dónde ver en ' + esc(regionName()) + '</h3>' + provHTML(wp, it.title) + '</div></div></div>' +
+        (t === 'tv' && d.last_episode_to_air ? '<div id="epsrow" data-tmdb="' + esc(id) + '" data-sn="' + d.last_episode_to_air.season_number + '"></div>' : '') +
         row('Si te gustó, mira también', ((d.recommendations && d.recommendations.results) || []).map(function (x) { return fromTmdb(x, t); }));
     });
+  }
+  /* Capítulos de la temporada actual, con imagen (TVmaze o TMDB); cada uno abre la app donde está */
+  function loadEps(dlg) {
+    var box = dlg.querySelector('#epsrow'); if (!box || !cur) return;
+    var it = cur, a = appFor(it.plat) || null, today = ymd(0), job;
+    if (box.getAttribute('data-tvm')) job = tvm('/shows/' + box.getAttribute('data-tvm') + '/episodes').then(function (l) {
+      var aired = l.filter(function (e) { return e.airdate && e.airdate <= today; }), sn = aired.length ? aired[aired.length - 1].season : (l[0] || {}).season;
+      return { sn: sn, eps: l.filter(function (e) { return e.season === sn; }).map(function (e) { return { n: e.number, name: e.name, img: e.image && (e.image.medium || e.image.original), date: e.airdate, min: e.runtime }; }) };
+    });
+    else job = tmdb('/tv/' + box.getAttribute('data-tmdb') + '/season/' + box.getAttribute('data-sn')).then(function (d) {
+      return { sn: d.season_number, eps: (d.episodes || []).map(function (e) { return { n: e.episode_number, name: e.name, img: e.still_path && IMG + 'w300' + e.still_path, date: e.air_date, min: e.runtime }; }) };
+    });
+    job.then(function (r) {
+      if (!document.body.contains(box) || !r.eps.length) return;
+      var href = a ? openUrl(a, it.title) : jw(it.title), last = '';
+      r.eps.forEach(function (e) { if (e.date && e.date <= today) last = e.n; });
+      box.innerHTML = '<section class="row"><div class="rh"><h2>Temporada ' + esc(r.sn) + '</h2></div><div class="track eps">' + r.eps.map(function (e) {
+        var out = e.date && e.date > today, fresh = !out && e.date && (Date.now() - new Date(e.date + 'T12:00:00').getTime()) < 8 * 864e5;
+        return '<a class="ep" href="' + esc(href) + '" target="_blank" rel="noopener"' + (e.img ? ' style="background-image:url(\'' + esc(e.img) + '\')"' : '') + '>' +
+          '<span><b>E' + e.n + (e.name ? ' · ' + esc(e.name) : '') + '</b><small>' + (out ? 'Sale ' + esc(fmtDay(e.date)) : fresh ? 'Nuevo · ' + (e.min ? e.min + ' min' : '') : e.min ? e.min + ' min' : '') + (e.n === r.eps[r.eps.length - 1].n && !out ? ' · final de temporada' : '') + '</small></span>' + (e.n === last && fresh ? '<i class="epnew">NUEVO</i>' : '') + '</a>';
+      }).join('') + '</div></section>';
+    }).catch(function () {});
   }
   function castHTML(cast) {
     if (!cast.length) return '';
@@ -2493,7 +2536,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 39; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 41; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();

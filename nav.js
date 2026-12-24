@@ -33,6 +33,12 @@
       if (items[0]) focus(items[0]);
       return;
     }
+    // Inicio a pantalla completa: subir desde la primera fila vuelve al destacado visible (no al menú)
+    if (dir === 'u' && cur.closest && cur.closest('.row.lift')) {
+      var sl = document.getElementById('slides'), w = sl && sl.clientWidth;
+      var slide = sl && sl.children[Math.round(sl.scrollLeft / (w || 1))], btn = slide && slide.querySelector('.acts .btn');
+      if (btn) { window.scrollTo({ top: 0, behavior: 'smooth' }); focus(btn); return; }
+    }
     var a = cur.getBoundingClientRect(), ca = center(a);
     var best = null, bestScore = Infinity;
     for (var i = 0; i < items.length; i++) {
