@@ -1635,24 +1635,29 @@
     var m = l[0], t = isMine(m.h.id) ? m.h : m.a;
     setTimeout(function () { toast('Hoy juega ' + t.n + ' · ' + hm(m.at) + (tvOf(m)[0] ? ' por ' + tvOf(m)[0].n : '')); }, 2600);
   }
-  function disneyBtn(label) { var a = appById('disney'); return '<a class="btn main" href="' + esc(openUrl(a, 'Premier League')) + '" target="_blank" rel="noopener">' + ic('play') + esc(label || 'Abrir Disney+') + '</a>'; }
+  function disneyBtn(label) { var a = appById('disney'); return '<a class="btn main" href="' + esc(DPLUS['eng.1'] || a.u) + '" target="_blank" rel="noopener">' + ic('play') + esc(label || 'Abrir Disney+') + '</a>'; }
   var GOALMODE = { mis: 'Avisos de gol: mis equipos', todos: 'Avisos de gol: toda la liga', no: 'Avisos de gol: apagados' };
   function hexA(c, a) { // color de ESPN (sin #) a rgba; gris si no hay
     var m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return 'rgba(120,110,130,' + a + ')';
     var n = parseInt(m[1], 16); return 'rgba(' + (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
   }
+  function artOf(id) { return ((fut.art || {})[id]) || {}; }
+  function starImg(t, cls) { var st = artOf(t.id).star; return st && st.img ? '<img class="' + cls + '" loading="lazy" alt="" src="' + esc(st.img + (/\/cutout\//.test(st.img) ? '/medium' : '')) + '" onerror="this.remove()">' : ''; }
   function teamColor(t) { var c = (t.c || '').toLowerCase(); return /^(000000|ffffff|111111)$/.test(c) && t.c2 ? t.c2 : t.c; } // evita fondos negros o blancos
   function whenLine(m) {
     if (m.st === 'in') return '<span class="mlive">' + (/HT|descanso|medio/i.test(m.det + m.name) ? 'Descanso' : esc(m.clock || 'En vivo')) + '</span>';
     if (m.st === 'post') return '<span>' + (/POSTPONED|CANCEL/.test(m.name) ? 'Aplazado' : 'Final') + ' · ' + esc(new Date(m.at).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' })) + '</span>';
     return '<span>' + esc(dayLabel(m.at)) + ' · ' + esc(hm(m.at)) + '</span>';
   }
-  function mcard2(m, big) { // tarjeta de partido con los colores de los dos equipos
-    var sc = m.st !== 'pre', ch = teamColor(m.h), ca = teamColor(m.a);
-    var team = function (t) { return '<span class="mc-t' + (m.st === 'post' && !t.win && (m.h.win || m.a.win) ? ' lose' : '') + (isMine(t.id) ? ' mine' : '') + '">' + crest(t, big ? 72 : 52) + '<b>' + esc(t.n) + '</b></span>'; };
-    return '<button class="mc' + (big ? ' big' : '') + (m.st === 'in' ? ' on' : '') + '" data-act="match" data-id="' + esc(m.id) + '" style="--c1:' + hexA(ch, .55) + ';--c2:' + hexA(ca, .55) + '">' +
-      '<span class="mc-top">' + whenLine(m) + '</span><span class="mc-teams">' + team(m.h) + '<span class="mc-mid">' + (sc ? '<b>' + esc(m.h.g) + '</b><i>–</i><b>' + esc(m.a.g) + '</b>' : '<i>vs</i>') + '</span>' + team(m.a) + '</span>' +
-      '<span class="mc-foot">' + (m.st === 'post' ? esc(m.venue || '') : (S.dlinks || {})[m.id] ? ic('play') + 'Disney+ · enlace del partido' : 'Disney+ Premium (ESPN)') + '</span></button>';
+  function mcard2(m, big) {
+    var ch = teamColor(m.h), ca = teamColor(m.a), sc = m.st !== 'pre';
+    var half = function (t, side) { return '<span class="dc-half ' + side + '" style="--tc:' + hexA(side === 'h' ? ch : ca, 1) + '">' + (starImg(t, 'dc-star') || '<span class="dc-big">' + crest(t, 96) + '</span>') + '<span class="dc-cr">' + crest(t, 30) + '</span></span>'; };
+    var badge = m.st === 'in' ? '<span class="dc-badge live">En vivo · ' + esc(m.h.g + '-' + m.a.g) + '</span>' : m.st === 'post' ? '<span class="dc-badge fin">Final · ' + esc(m.h.g + '-' + m.a.g) + '</span>' : '<span class="dc-badge">Próximo</span>';
+    var day = cap(new Date(m.at).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }));
+    var when = m.st === 'pre' ? day + ' · ' + hm(m.at) : m.st === 'in' ? 'Minuto ' + (m.clock || '') : day;
+    return '<button class="dc' + (big ? ' big' : '') + '" data-act="match" data-id="' + esc(m.id) + '"><span class="dc-art">' + half(m.h, 'h') + half(m.a, 'a') +
+      '<img class="dc-lg" alt="" src="' + PL_LOGO + '" loading="lazy" onerror="this.remove()">' + badge + ((S.dlinks || {})[m.id] ? '<span class="dc-dp">' + ic('play') + 'Disney+</span>' : '') + '</span>' +
+      '<span class="dc-meta"><small>' + esc(when) + '</small><b>' + esc(m.h.full || m.h.n) + ' vs. ' + esc(m.a.full || m.a.n) + '</b><small>Premier League' + (sc && m.st === 'post' ? '' : ' · Disney+') + '</small></span></button>';
   }
   function featured(all, t) { // el partido destacado: en vivo, de tus equipos o el más importante que viene
     var rank = {}; ((t && t.rows) || []).forEach(function (x) { rank[x.id] = x.r; });
@@ -1667,22 +1672,23 @@
   function heroMatch(m, t) {
     var ch = teamColor(m.h), ca = teamColor(m.a), l = dlinkOf(m), rank = {};
     ((t && t.rows) || []).forEach(function (x) { rank[x.id] = x; });
-    var side = function (tm) { var r = rank[tm.id]; return '<button class="fh-team" data-act="teampage" data-id="' + esc(tm.id) + '">' + crest(tm, 110) + '<b>' + esc(tm.n) + '</b><small>' + (r ? r.r + '.º · ' + r.pts + ' pts' : '') + '</small></button>'; };
+    var side = function (tm) { var r = rank[tm.id]; return '<button class="fh-team" data-act="teampage" data-id="' + esc(tm.id) + '">' + crest(tm, 84) + '<b>' + esc(tm.n) + '</b><small>' + (r ? r.r + '.º · ' + r.pts + ' pts' : '') + '</small></button>'; };
     var mid = m.st === 'pre' ? '<b class="fh-time">' + esc(hm(m.at)) + '</b><small>' + esc(dayLabel(m.at)) + '</small><small class="fh-count">' + esc(untilText(m.at)) + '</small>'
       : '<b class="fh-score">' + esc(m.h.g) + ' – ' + esc(m.a.g) + '</b>' + whenLine(m);
-    return '<section class="fhero" style="--c1:' + hexA(ch, .85) + ';--c2:' + hexA(ca, .85) + '"><div class="fh-bg" aria-hidden="true">' + (m.h.logo ? '<img src="' + esc(m.h.logo) + '" alt="">' : '') + (m.a.logo ? '<img src="' + esc(m.a.logo) + '" alt="">' : '') + '</div>' +
-      '<div class="fh-in"><p class="fh-k">' + (m.st === 'in' ? '<span class="ldot"></span>En vivo · ' : m.st === 'post' ? 'Último partido · ' : 'Partido destacado · ') + 'Premier League</p>' +
+    return '<section class="fhero dhero2" style="--c1:' + hexA(ch, .9) + ';--c2:' + hexA(ca, .9) + '">' +
+      '<div class="fh-art" aria-hidden="true">' + starImg(m.h, 'fh-star h') + starImg(m.a, 'fh-star a') + '</div>' +
+      '<div class="fh-in"><img class="fh-pl" alt="Premier League" src="' + PL_LOGO + '" onerror="this.remove()"><p class="fh-k">' + (m.st === 'in' ? '<span class="ldot"></span>En vivo' : m.st === 'post' ? 'Último partido' : 'Partido destacado') + '</p>' +
       '<div class="fh-row">' + side(m.h) + '<div class="fh-mid">' + mid + '</div>' + side(m.a) + '</div>' +
-      '<div class="fh-acts"><a class="btn main" href="' + esc(l.u) + '" target="_blank" rel="noopener">' + ic('play') + (l.exact ? 'Ver en Disney+' : 'Abrir Disney+') + '</a><button class="btn ghost" data-act="match" data-id="' + esc(m.id) + '">Ficha del partido</button></div></div></section>';
+      '<div class="fh-acts"><a class="btn main" href="' + esc(l.u) + '" target="_blank" rel="noopener">' + ic('play') + (l.exact ? 'Ver el partido en Disney+' : 'Ver en Disney+') + '</a><button class="btn ghost" data-act="match" data-id="' + esc(m.id) + '">Ficha del partido</button></div></div></section>';
   }
   function cardRow(title, list, more, extra) {
     if (!list.length) return '';
-    return '<section class="row"><div class="rh"><h2>' + title + '</h2>' + (extra || '') + (more ? '<a href="#futbol" data-act="ftab" data-t="' + more + '">Ver todo</a>' : '') + '</div><div class="track mtrack">' + list.map(function (m) { return mcard2(m); }).join('') + '</div></section>';
+    return '<section class="row"><div class="rh"><h2>' + title + '</h2>' + (extra || '') + (more ? '<a href="#futbol" data-act="ftab" data-t="' + more + '">Ver todo</a>' : '') + '</div><div class="track mtrack dtrack">' + list.map(function (m) { return mcard2(m); }).join('') + '</div></section>';
   }
   var GOALMODE = { mis: 'Avisos de gol: mis equipos', todos: 'Avisos de gol: toda la liga', no: 'Avisos de gol: apagados' };
   VIEWS.futbol = function () {
     var lg = futLeagues()[0], tab = fut.tab || 'inicio';
-    return Promise.all([loadFut(), loadTable(lg.id), tab === 'goleadores' || tab === 'inicio' ? loadLeaders(lg.id).catch(function () { return []; }) : null]).then(function (r) {
+    return Promise.all([loadFut(), loadTable(lg.id), tab === 'goleadores' || tab === 'inicio' ? loadLeaders(lg.id).catch(function () { return []; }) : null, futBackup().then(function (d) { fut.art = (d.art || {}).t || fut.art || {}; })]).then(function (r) {
       var all = r[0], t = r[1], now = Date.now(), mine = myTeams(), g = fut.g === 'mis' && mine.length ? 'mis' : '';
       var tabs = '<div class="seg ftabs" role="tablist">' + [['inicio', 'Inicio'], ['partidos', 'Partidos'], ['tabla', 'Tabla'], ['goleadores', 'Goleadores']].map(function (x) { return '<button role="tab" data-act="ftab" data-t="' + x[0] + '"' + (tab === x[0] ? ' class="on" aria-selected="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
       var tools = '<div class="ftools pad"><button class="chip" data-act="teams">' + ic('star') + (mine.length ? 'Mis equipos (' + mine.length + ')' : 'Mis equipos') + '</button><button class="chip" data-act="goalmode">' + ic(S.goalAlerts === 'no' ? 'belloff' : 'bell') + esc(GOALMODE[S.goalAlerts || 'mis']) + '</button></div>';
@@ -1690,13 +1696,13 @@
       all.forEach(function (m) { var n = rounds[m.id]; if (n && nums.indexOf(n) < 0) nums.push(n); }); nums.sort(function (a, b) { return a - b; });
       var curR = nums.filter(function (n) { return all.some(function (m) { return rounds[m.id] === n && m.st !== 'post'; }); })[0] || nums[nums.length - 1];
       if (tab === 'inicio') {
-        var f = featured(all, t), html = (f ? heroMatch(f, t) : '<div class="pad fhead"><h1>' + esc(lg.n) + '</h1></div>') + tabs;
-        var live = all.filter(function (m) { return m.st === 'in' && m !== f; });
-        html += cardRow('<span class="ldot"></span>En vivo', live);
+        var f = featured(all, t), html = (f ? heroMatch(f, t) : '<div class="pad fhead"><h1>' + esc(lg.n) + '</h1></div>');
+        var live = all.filter(function (m) { return m.st === 'in' || (m.st === 'pre' && m.at - now < 3 * 864e5); }).slice(0, 14);
+        html += '<div class="dlift">' + cardRow('En vivo y próximos', live, 'partidos') + '</div>' + tabs;
         var mineNext = all.filter(function (m) { return mineIn(m) && m.st === 'pre' && m !== f; }).slice(0, 8);
         if (mine.length) html += cardRow('Tus equipos', mineNext);
-        var jr = curR ? all.filter(function (m) { return rounds[m.id] === curR && m.st !== 'in' && m !== f; }) : all.filter(function (m) { return m.st === 'pre'; }).slice(0, 10);
-        html += cardRow(curR ? 'Jornada ' + curR : 'Próximos partidos', jr, 'partidos');
+        var nextR = nums[nums.indexOf(curR) + 1], jr = nextR ? all.filter(function (m) { return rounds[m.id] === nextR; }) : [];
+        if (nextR) html += cardRow('Jornada ' + nextR, jr, 'partidos');
         html += cardRow('Resultados', all.filter(function (m) { return m.st === 'post' && now - m.at < 12 * 864e5; }).reverse().slice(0, 12), 'partidos');
         html += '<div class="fpanels pad">' + miniTable(t) + miniLeaders(r[2]) + '</div>';
         html += teamsRow(t, all);
@@ -1813,7 +1819,7 @@
   function openTeamPage(id) {
     var lg = futLeagues()[0];
     openLayer('<div class="tpagebox"><p class="note center" style="margin-top:90px">Cargando el equipo…</p></div>');
-    Promise.all([loadTable(lg.id), loadSched(id, lg.id), loadLeaders(lg.id), loadFut()]).then(function (r) {
+    Promise.all([loadTable(lg.id), loadSched(id, lg.id), loadLeaders(lg.id), loadFut(), futBackup().then(function (d) { fut.art = (d.art || {}).t || fut.art || {}; })]).then(function (r) {
       if ($layer.hidden || !$layer.querySelector('.tpagebox')) return;
       var t = r[0], sch = r[1] || [], L = r[2] || [];
       var row = t && t.rows ? t.rows.filter(function (x) { return x.id === id; })[0] : null;
@@ -1826,7 +1832,8 @@
       var scorers = [];
       L.forEach(function (x) { x.rows.forEach(function (p) { if (p.tid === id) scorers.push({ k: x.k, n: p.n, v: p.v }); }); });
       var tcol = ''; (fut.m || []).forEach(function (m) { [m.h, m.a].forEach(function (x) { if (x.id === id && x.c && !tcol) tcol = teamColor(x); }); });
-      var html = '<div class="tpagebox"><div class="thead pad" style="--tc:' + hexA(tcol, .75) + '">' + crest(team, 84) + '<div><h1>' + esc(team.n) + '</h1><p class="note">' + (row ? row.r + '.º en la tabla · ' + row.pts + ' pts · ' + row.pj + ' PJ · ' + row.g + 'G ' + row.e + 'E ' + row.p + 'P' : esc(lg.n)) + '</p>' + starBtn(team) + '</div></div>';
+      var fan = (artOf(id).fan || [])[0];
+      var html = '<div class="tpagebox"><div class="thead pad" style="--tc:' + hexA(tcol, .75) + (fan ? ';background-image:linear-gradient(90deg,' + hexA(tcol, .92) + ' 0%,rgba(16,12,20,.78) 55%,rgba(16,12,20,.3) 100%),url(\'' + esc(fan) + '\')' : '') + '">' + starImg(team, 'th-star') + crest(team, 84) + '<div><h1>' + esc(team.n) + '</h1><p class="note">' + (row ? row.r + '.º en la tabla · ' + row.pts + ' pts · ' + row.pj + ' PJ · ' + row.g + 'G ' + row.e + 'E ' + row.p + 'P' : esc(lg.n)) + '</p>' + starBtn(team) + '</div></div>';
       if (nx) {
         var ot = nx.h.id === id ? nx.a : nx.h;
         html += '<h3 class="pad mt">Próximo partido</h3><div class="pad"><button class="nextm" data-act="match" data-id="' + esc(nx.id) + '"><span class="nm-vs">' + crest(nx.h, 40) + '<b>' + esc(nx.h.n) + ' vs ' + esc(nx.a.n) + '</b>' + crest(nx.a, 40) + '</span>' +
@@ -1867,14 +1874,16 @@
   }
   function starBtn(t) { return '<button class="tstar' + (isMine(t.id) ? ' on' : '') + '" data-act="team" data-id="' + esc(t.id) + '" data-n="' + esc(t.n) + '" data-logo="' + esc(t.logo || '') + '">' + ic('star') + (isMine(t.id) ? 'Tu equipo' : 'Seguir') + '</button>'; }
   // Enlace al partido en Disney+: el que pegó la familia, o la búsqueda de Disney+ con los dos equipos
-  function dlinkOf(m) { var u = (S.dlinks || {})[m.id]; return u ? { u: u, exact: true } : { u: 'https://www.disneyplus.com/', exact: false }; }
+  var DPLUS = { 'eng.1': 'https://www.disneyplus.com/browse/entity-a3ce980a-5767-4adb-a82b-7cea2ab09139' }; // página de la liga en Disney+ (partidos en vivo y próximos)
+  var PL_LOGO = 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/23.png';
+  function dlinkOf(m) { var u = (S.dlinks || {})[m.id]; return u ? { u: u, exact: true } : { u: DPLUS[m.lg] || 'https://www.disneyplus.com/', exact: false }; }
   function dplusBlock(m) {
     var l = dlinkOf(m), tv = /KinoraTV\//.test(navigator.userAgent);
-    return '<h3 class="pad mt">Dónde verlo</h3><div class="pad wlist"><div class="acts"><a class="btn main" href="' + esc(l.u) + '" target="_blank" rel="noopener">' + ic('play') + (l.exact ? 'Ver el partido en Disney+' : 'Abrir Disney+') + '</a>' +
+    return '<h3 class="pad mt">Dónde verlo</h3><div class="pad wlist"><div class="acts"><a class="btn main" href="' + esc(l.u) + '" target="_blank" rel="noopener">' + ic('play') + (l.exact ? 'Ver el partido en Disney+' : 'Ver en Disney+') + '</a>' +
       (l.exact ? '' : tv ? '' : '<button class="btn" data-act="dlpaste" data-id="' + esc(m.id) + '">' + ic('plus') + 'Pegar enlace del partido</button>') + '</div>' +
       (l.exact ? '<p class="note">Este botón abre el partido directamente en Disney+. <button class="linkbtn" data-act="dlinkdel" data-id="' + esc(m.id) + '">Quitar enlace</button></p>'
         : '<p class="note">' + (tv ? 'Para abrir el partido directamente, pega su enlace desde Kinora en tu celular' + (S.sync ? '; llega solo a este TV.' : ' y conecta la nube para que llegue a este TV.')
-          : 'Disney no publica el enlace de cada partido. Para que el botón abra este partido directamente: en Disney+ abre el partido, toca <b>Compartir → Copiar enlace</b> y luego <b>Pegar enlace del partido</b>.' + (S.sync ? ' Le llega a toda la familia.' : '')) + '</p>' +
+          : 'El botón abre la Premier League en Disney+, donde este partido aparece en «En vivo y próximos». Para que abra directo la transmisión: en Disney+ abre el partido, toca <b>Compartir → Copiar enlace</b> y luego <b>Pegar enlace del partido</b>.' + (S.sync ? ' Le llega a toda la familia.' : '')) + '</p>' +
           '<form class="field" id="dlform" data-id="' + esc(m.id) + '" hidden><input id="dlin" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://www.disneyplus.com/browse/entity-…"><button class="btn acc">Guardar</button></form>') +
       '<p class="note">Todos los partidos de la Premier League se ven en Disney+ Premium (ESPN). El canal exacto no viene en los datos públicos.</p></div>';
   }
@@ -2325,7 +2334,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 25; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 26; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();

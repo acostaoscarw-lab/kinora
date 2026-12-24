@@ -63,5 +63,53 @@ for (const lg of ['eng.1']) {
     try { sum[m.id] = C.summary(await (await fetch(`${ESPN}${lg}/summary?event=${m.id}&lang=es&region=co`)).json()); } catch (err) { console.error('ficha', m.id, String(err)); }
   }
 }
-writeFileSync(new URL('../futbol.json', import.meta.url), JSON.stringify({ got: Math.round(Date.now() / 1000), m: all, teams, tables, sum, leaders, scheds }));
+// Imágenes para las tarjetas (una vez al día): fondo y camiseta de cada equipo y la foto recortada de su goleador.
+// Equipos y jugadores: TheSportsDB (clave gratuita de prueba, máx. 30 consultas por minuto); goleador: plantilla de ESPN.
+const art = await buildArt();
+async function buildArt() {
+  let prev = null;
+  try {
+    const repo = process.env.GITHUB_REPOSITORY;
+    prev = repo ? (await (await fetch(`https://raw.githubusercontent.com/${repo}/epg/futbol.json`)).json()).art
+      : JSON.parse((await import('node:fs')).readFileSync(new URL('../futbol.json', import.meta.url), 'utf8')).art;
+  } catch (e) { /* primera vez */ }
+  const stars = (a) => Object.values((a || {}).t || {}).filter((x) => x.star).length;
+  if (prev && prev.at > Date.now() - 20 * 3600e3 && stars(prev) >= 12) return prev;
+  const TS = 'https://www.thesportsdb.com/api/v1/json/123/', wait = (ms) => new Promise((r) => setTimeout(r, ms || 3500));
+  const tsdb = async (path) => { // respeta el límite de la clave gratuita: si responde con una página de error, espera y reintenta
+    for (let i = 0; i < 3; i++) {
+      await wait();
+      const txt = await (await fetch(TS + path)).text();
+      if (txt.trim().startsWith('{')) return JSON.parse(txt);
+      await wait(20000);
+    }
+    throw new Error('TheSportsDB no respondió');
+  };
+  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
+  const out = { at: Date.now(), t: {} }, old = (prev || {}).t || {};
+  const full = {}; all.filter((m) => m.lg === 'eng.1').forEach((m) => { full[m.h.id] = m.h.full || m.h.n; full[m.a.id] = m.a.full || m.a.n; });
+  for (const row of (tables['eng.1'] || {}).rows || []) {
+    const name = full[row.id] || row.n, o = {};
+    try {
+      const d = await tsdb(`searchteams.php?t=${encodeURIComponent(name.replace(/&/g, 'and').replace(/ /g, '_'))}`);
+      const t = (d.teams || []).filter((x) => x.strSport === 'Soccer').sort((a, b) => (b.idESPN === row.id) - (a.idESPN === row.id) || (b.strLeague === 'English Premier League') - (a.strLeague === 'English Premier League'))[0];
+      if (t) Object.assign(o, { fan: [t.strFanart1, t.strFanart2, t.strFanart3, t.strFanart4].filter(Boolean), kit: t.strEquipment || '', c1: t.strColour1 || '', c2: t.strColour2 || '' });
+    } catch (e) { console.error('arte equipo', name, String(e)); if (old[row.id]) Object.assign(o, old[row.id]); }
+    try { // goleador del equipo según su plantilla en ESPN
+      const r = await (await fetch(`${ESPN}eng.1/teams/${row.id}/roster?lang=es&region=co`)).json();
+      const val = (x, n) => { for (const c of ((x.statistics || {}).splits || {}).categories || []) for (const st of c.stats || []) if (st.name === n) return st.value || 0; return 0; };
+      const best = (r.athletes || []).map((x) => ({ n: x.displayName, s: val(x, 'totalGoals') * 2 + val(x, 'goalAssists') })).sort((a, b) => b.s - a.s).slice(0, 3);
+      for (const b of best) {
+        const d = await tsdb(`searchplayers.php?p=${encodeURIComponent(b.n.replace(/ /g, '_'))}`);
+        const pl = (d.player || []).find((x) => x.strSport === 'Soccer' && x.strCutout && norm(x.strTeam) === norm(name));
+        if (pl) { o.star = { n: b.n, img: pl.strCutout }; break; }
+      }
+    } catch (e) { console.error('arte jugador', name, String(e)); }
+    if (!o.star && (old[row.id] || {}).star) o.star = old[row.id].star; // conserva lo encontrado antes
+    out.t[row.id] = o;
+  }
+  console.log('arte:', Object.values(out.t).filter((x) => x.star).length, 'estrellas,', Object.values(out.t).filter((x) => (x.fan || []).length).length, 'fondos');
+  return out;
+}
+writeFileSync(new URL('../futbol.json', import.meta.url), JSON.stringify({ got: Math.round(Date.now() / 1000), m: all, teams, tables, sum, leaders, scheds, art }));
 console.log(all.length, 'partidos');

@@ -926,3 +926,66 @@ h3.mt{font-size:16px;margin-bottom:10px}
 .msheet::before{content:"";position:absolute;left:0;right:0;top:0;height:340px;background:linear-gradient(115deg,var(--c1,#0000) 0%,#0000 45%,#0000 55%,var(--c2,#0000) 100%);-webkit-mask:linear-gradient(180deg,#000 40%,#0000);mask:linear-gradient(180deg,#000 40%,#0000);pointer-events:none}
 .msheet>*{position:relative}
 .msheet .mvs .crest{background:#ffffff1a}
+/* ---------- Fútbol estilo Disney+: arte en diagonal con goleadores ---------- */
+.dtrack{gap:18px;padding-bottom:18px}
+.dc{flex:none;width:340px;display:flex;flex-direction:column;gap:10px;background:none;border:0;padding:0;color:inherit;text-align:left}
+.dc.big{width:420px}
+.dc-art{position:relative;display:block;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#1d1622;box-shadow:0 10px 28px #0008;transition:transform .18s,box-shadow .18s}
+.dc:hover .dc-art,.dc:focus-visible .dc-art,.dc.kf .dc-art{transform:scale(1.045);box-shadow:0 0 0 3px #fff,0 16px 40px #000a}
+.dc:focus-visible,.dc.kf{outline:none}
+.dc-half{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 90%,color-mix(in srgb,var(--tc) 70%,#fff 10%) 0%,var(--tc) 45%,color-mix(in srgb,var(--tc) 55%,#000) 100%)}
+.dc-half.h{clip-path:polygon(0 0,58% 0,42% 100%,0 100%)}
+.dc-half.a{clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)}
+.dc-half::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 55%,#0007)}
+.dc-star{position:absolute;bottom:0;height:96%;width:auto;max-width:none;filter:drop-shadow(0 6px 14px #0009)}
+.dc-half.h .dc-star{left:2%}
+.dc-half.a .dc-star{right:2%}
+.dc-big{position:absolute;top:50%;transform:translateY(-50%)}
+.dc-half.h .dc-big{left:9%}.dc-half.a .dc-big{right:9%}
+.dc-big .crest{background:#ffffff22}
+.dc-cr{position:absolute;bottom:8px;z-index:1}
+.dc-half.h .dc-cr{left:10px}.dc-half.a .dc-cr{right:10px}
+.dc-cr .crest{background:#fffffff0;box-shadow:0 2px 8px #0006}
+.dc-art::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:3px;background:#fff;transform:translateX(-50%) skewX(-9deg);opacity:.95;pointer-events:none}
+.dc-lg{position:absolute;top:8px;left:8px;width:34px;height:34px;object-fit:contain;z-index:2;filter:drop-shadow(0 2px 6px #0008)}
+.dc-badge{position:absolute;top:10px;right:10px;z-index:2;background:#0dbaf5;color:#002;font:800 11px Inter,sans-serif;padding:4px 8px;border-radius:5px;letter-spacing:.02em}
+.dc-badge.live{background:#ff2f44;color:#fff}
+.dc-badge.fin{background:#000c;color:#fff}
+.dc-dp{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:4px;background:#000b;color:#fff;font:700 11px Inter,sans-serif;padding:4px 8px;border-radius:99px}
+.dc-dp svg{width:11px;height:11px}
+.dc-meta{display:flex;flex-direction:column;gap:3px;padding:0 2px}
+.dc-meta small{color:var(--mute);font-size:12.5px}
+.dc-meta b{font-size:15.5px;font-weight:700;line-height:1.25}
+.mgrid .dc{width:auto}
+.mgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px 18px}
+@media(max-width:899px){.dc{width:290px}.mgrid{grid-template-columns:1fr}}
+/* portada */
+.dhero2{background:radial-gradient(ellipse at 18% 60%,var(--c1) 0%,#0000 55%),radial-gradient(ellipse at 82% 60%,var(--c2) 0%,#0000 55%),linear-gradient(180deg,#38003c 0%,#24002a 60%,var(--bg) 100%);min-height:min(76vh,640px)}
+.dhero2::after{background:linear-gradient(0deg,var(--bg) 0%,#0000 30%)}
+.dhero2 .fh-bg{display:none}
+.fh-art{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.fh-star{position:absolute;bottom:0;height:92%;width:auto;filter:drop-shadow(0 10px 30px #000a)}
+.fh-star.h{left:max(-2%,calc(50% - 760px))}
+.fh-star.a{right:max(-2%,calc(50% - 760px))}
+.fh-pl{display:block;width:92px;height:92px;object-fit:contain;margin:0 auto 6px;filter:drop-shadow(0 4px 14px #0009)}
+.dhero2 .fh-in{padding-top:clamp(20px,4vw,44px)}
+.dhero2 .fh-row{max-width:760px;margin:0 auto}
+.dlift{position:relative;z-index:2;margin-top:-70px}
+.dlift .rh h2{text-shadow:0 2px 10px #000a}
+@media(max-width:899px){
+  .fh-star{height:52%;opacity:.5}
+  .dhero2{min-height:0}
+  .dlift{margin-top:-24px}
+  .fh-pl{width:64px;height:64px}
+}
+/* página del equipo */
+.thead{position:relative;overflow:hidden;background-size:cover;background-position:center;min-height:170px}
+.th-star{position:absolute;right:0;bottom:0;height:115%;width:auto;opacity:.95;filter:drop-shadow(0 6px 20px #000a);pointer-events:none}
+.thead>*:not(.th-star){position:relative;z-index:1}
+@media(max-width:899px){.th-star{height:100%;opacity:.45}}
+.fh-star{height:86%}
+.fh-star.h{left:max(-9%,calc(50% - 820px))}
+.fh-star.a{right:max(-9%,calc(50% - 820px))}
+.dhero2 .fh-row{max-width:640px}
+.dhero2 .fh-team b,.dhero2 .fh-team small,.dhero2 .fh-mid small,.dhero2 .fh-k{text-shadow:0 2px 12px #000,0 0 3px #000}
+.dhero2 .fh-team .crest{background:#120a16;box-shadow:0 0 0 3px #ffffff22,0 10px 30px #000a}
