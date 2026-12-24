@@ -24,7 +24,7 @@ public class KinoraDream extends DreamService {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " KinoraTV/1.3");
+        s.setUserAgentString(s.getUserAgentString() + " KinoraTV/1.4");
         web.setWebViewClient(new WebViewClient());
         setContentView(web);
         web.loadUrl(MainActivity.HOME + "#protector");

@@ -2497,7 +2497,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 31; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 32; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2649,15 +2649,18 @@
     }, 15000);
   })();
   /* ---------- ¿Seguimos?: al volver de la app donde estabas viendo ---------- */
+  var wbShown = 0;
   function welcomeBack(mins, soft) {
     var w = S.watching;
     if (!w || Date.now() - w.at > 6 * 36e5 || !S.onb || prot.el) return;
+    if (Date.now() - wbShown < 8000) return; // ya lo mostró el otro aviso (app del TV o la página)
+    wbShown = Date.now();
     var live = (fut.m || []).filter(function (m) { return m.st === 'in' && mineIn(m); })[0];
     var nxt = agendaItems(homeFollows).filter(function (x) { return x.at > Date.now() && x.t !== w.t; })[0];
     var acts = '<a class="btn main" href="' + esc(w.href || '#') + '" target="_blank" rel="noopener">' + ic('play') + 'Volver a ' + esc(w.app) + '</a>' +
       '<button class="btn" data-act="tonight">' + ic('spark') + 'Ver otra cosa</button>' +
       (live ? '<button class="btn" data-act="match" data-id="' + esc(live.id) + '">⚽ ' + esc(live.h.n + ' ' + live.h.g + '-' + live.a.g + ' ' + live.a.n) + '</button>' : '');
-    var body = '<p class="wb-k">¿Seguimos?</p><h2>' + esc(w.t || 'Lo que veías en ' + w.app) + '</h2><p class="note">' + esc(w.app) + ' · hace ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min') + '</p>' +
+    var body = '<p class="wb-k">¿Seguimos?</p><h2>' + esc(w.t || 'Lo que veías en ' + w.app) + '</h2><p class="note">' + esc(w.app) + ' · ' + (mins < 1 ? 'hace un momento' : 'hace ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min')) + '</p>' +
       (nxt ? '<p class="wb-next">Luego: <b>' + esc(nxt.t) + '</b> · ' + esc(hm(nxt.at)) + (nxt.app ? ' · ' + esc(nxt.app) : '') + '</p>' : '') + '<div class="acts">' + acts + '</div>';
     if (soft) { // celular o PC: una tarjeta abajo que se cierra sola
       var old = document.querySelector('.wbcard'); if (old) old.remove();
@@ -2665,12 +2668,14 @@
       document.body.appendChild(c); setTimeout(function () { if (c.parentNode) c.remove(); }, 20000);
     } else { openLayer('<div class="welcome">' + body + '</div>', 'sheet wbsheet'); setTimeout(function () { var b = $layer.querySelector('.welcome .btn'); if (b) { b.classList.add('kf'); b.focus({ preventScroll: true }); } }, 60); }
   }
-  window.KinoraWelcomeBack = function (mins) { welcomeBack(Math.max(1, Math.round(mins || 0)), false); };
+  window.KinoraWelcomeBack = function (mins) { welcomeBack(mins < 1 ? 0 : Math.round(mins), false); };
   (function () { // en el celular y el PC: al volver a Kinora después de abrir algo en otra app
     var hiddenAt = 0;
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { if (S.watching && Date.now() - S.watching.at < 15000) hiddenAt = Date.now(); return; }
-      if (hiddenAt && Date.now() - hiddenAt > 3 * 6e4 && !/KinoraTV\//.test(navigator.userAgent)) welcomeBack(Math.round((Date.now() - hiddenAt) / 6e4), true);
+      var away = hiddenAt ? Date.now() - hiddenAt : 0, tv = /KinoraTV\//.test(navigator.userAgent);
+      // TV: también sirve sin la app 1.3 (la página nota que volviste); celular y PC: tarjeta tras 3 min fuera
+      if (away > (tv ? 15000 : 3 * 6e4)) { var m = away / 6e4; setTimeout(function () { welcomeBack(m < 1 ? 0 : Math.round(m), !tv); }, tv ? 1200 : 0); }
       hiddenAt = 0;
     });
   })();

@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
         // (sin conexión sigue abriendo gracias a la copia que guarda la propia app web).
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.clearCache(true);
-        s.setUserAgentString(s.getUserAgentString() + " KinoraTV/1.3");
+        s.setUserAgentString(s.getUserAgentString() + " KinoraTV/1.4");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // videos de YouTube dentro de Kinora
 
@@ -290,11 +290,12 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); web.onPause(); CookieManager.getInstance().flush(); }
     @Override protected void onResume() {
         super.onResume(); web.onResume();
-        int away = leftAt > 0 ? (int) ((System.currentTimeMillis() - leftAt) / 60000) : 0;
+        long awayMs = leftAt > 0 ? System.currentTimeMillis() - leftAt : 0;
+        int away = (int) (awayMs / 60000);
         leftAt = 0;
         // Si Kinora quedó en segundo plano un buen rato (por ejemplo, viendo Netflix), se recarga para traer lo nuevo
-        if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 20 * 60 * 1000 && custom == null) { pendingWelcome = away; web.reload(); }
-        else if (away >= 1) welcome(away, 600);
+        if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 20 * 60 * 1000 && custom == null) { pendingWelcome = Math.max(1, away); web.reload(); }
+        else if (awayMs >= 10000) welcome(away, 600); // desde 10 segundos fuera (antes pedía 1 minuto)
     }
     @Override protected void onDestroy() { handler.removeCallbacks(keepAwake); web.destroy(); super.onDestroy(); }
 }
