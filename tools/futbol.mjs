@@ -16,7 +16,7 @@ function matchOf(e, lg, only) {
   if (!c || !c.competitors || c.competitors.length < 2) return null;
   const side = (ha) => {
     const t = c.competitors.find((x) => x.homeAway === ha) || c.competitors[ha === 'home' ? 0 : 1];
-    return { id: String(t.team.id), n: t.team.shortDisplayName || t.team.displayName, full: t.team.displayName, logo: t.team.logo || '', g: t.score != null ? String(t.score) : '', win: !!t.winner };
+    return { id: String(t.team.id), n: t.team.shortDisplayName || t.team.displayName, full: t.team.displayName, logo: t.team.logo || '', g: t.score != null ? String(t.score) : '', win: !!t.winner, c: t.team.color || '', c2: t.team.alternateColor || '' };
   };
   const h = side('home'), a = side('away');
   if (only && h.id !== only && a.id !== only) return null;

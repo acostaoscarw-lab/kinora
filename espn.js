@@ -50,7 +50,7 @@
     return ((d || {}).stats || []).filter(function (x) { return /^(goalsLeaders|assistsLeaders)$/.test(x.name); }).map(function (x) {
       return { k: x.name === 'goalsLeaders' ? 'goles' : 'asistencias', rows: (x.leaders || []).slice(0, 15).map(function (l) {
         var a = l.athlete || {}, t = l.team || a.team || {}, nums = String(l.displayValue || '').match(/\d+/g) || [];
-        return { n: a.displayName || '', tid: String(t.id || ''), tn: t.shortDisplayName || t.displayName || '', v: l.value != null ? Math.round(l.value) : +(nums[1] || 0), pj: +(nums[0] || 0) };
+        return { n: a.displayName || '', aid: String(a.id || ''), tid: String(t.id || ''), tn: t.shortDisplayName || t.displayName || '', v: l.value != null ? Math.round(l.value) : +(nums[1] || 0), pj: +(nums[0] || 0) };
       }) };
     });
   }
