@@ -118,7 +118,7 @@
   ].map(function (a) { return { id: 'ia-' + a[0].replace(/[^A-Za-z0-9]/g, '').toLowerCase().slice(0, 24), ia: a[0], file: a[1], title: a[2], orig: a[3], year: a[4], dur: a[5], age: a[6], g: a[7], dir: a[8], tag: a[9], ov: a[10], col: 'ia', subs: [] }; });
   FILMS = FILMS.concat(BS, IA);
   function iaUrl(f) { return 'https://archive.org/download/' + encodeURIComponent(f.ia) + '/' + f.file.split('/').map(encodeURIComponent).join('/'); }
-  function filmsOf(col) { return FILMS.filter(function (f) { return f.col === col; }); }
+  function filmsOf(col) { return FILMS.filter(function (f) { return f.col === col && (!isKid() || kidFilm(f)); }); }
   function playable() { // incluye los clásicos del Archive que ya se vieron o se cargaron en esta sesión
     var out = FILMS.slice(), seenIx = {};
     for (var k in S.ixf || {}) { var f = filmById(k); if (f) { out.push(f); seenIx[k] = 1; } }
@@ -439,8 +439,23 @@
     return cache[url];
   }
   function tvm(path) { return getJSON(TVM + path); }
+  /* ---------- Perfil infantil: solo contenido para niños ---------- */
+  function isKid() { var p = prof(); return !!(p && p.kids); }
+  var KID_OK = [16, 10751, 10762], KID_NO = [27, 53, 80, 10752, 10768, 9648, 99, 10763, 10764, 10766, 10767];
+  function kidTmdb(x) { var g = x.genre_ids || (x.genres || []).map(function (y) { return y.id; }); return !x.adult && g.some(function (i) { return KID_OK.indexOf(i) >= 0; }) && !g.some(function (i) { return KID_NO.indexOf(i) >= 0; }); }
+  function kidTvm(it) { var g = it.g || []; return (g.indexOf('Children') >= 0 || g.indexOf('Family') >= 0 || it.ty === 'Animation') && !g.some(function (x) { return /Horror|Crime|Thriller|Adult|War/.test(x); }); }
+  function kidKeep(list) { return isKid() ? list.filter(function (it) { return it.s === 'tvm' ? kidTvm(it) : it.s === 'tmdb' ? it.kid !== false : true; }) : list; }
+  function kidFilm(f) { return f.age === 'TP' || f.age === '+7'; }
   function tmdb(path, params) {
     params = params || {};
+    if (isKid()) {
+      if (/^\/discover\/movie/.test(path)) { params.certification_country = 'US'; params['certification.lte'] = 'PG'; params.with_genres = params.with_genres || '16|10751'; }
+      if (/^\/discover\/tv/.test(path)) params.with_genres = params.with_genres ? params.with_genres : '10762|16|10751';
+      return tmdbRaw(path, params).then(function (d) { if (d && d.results) d = Object.assign({}, d, { results: d.results.filter(function (x) { return x.media_type === 'person' || kidTmdb(x); }) }); return d; });
+    }
+    return tmdbRaw(path, params);
+  }
+  function tmdbRaw(path, params) {
     var q = [], bearer = S.key.length > 60;
     if (params.language === undefined) params.language = lang();
     if (!bearer) params.api_key = S.key;
@@ -452,7 +467,7 @@
   // it = { s:'tvm'|'tmdb', id, t:'tv'|'movie', title, poster, back, y, ov, r, plat }
   function fromTvm(x) {
     var ch = x.webChannel || x.network || {};
-    return { s: 'tvm', id: x.id, t: 'tv', title: x.name, poster: x.image ? (x.image.medium || x.image.original) : '', back: '', y: year(x.premiered), ov: strip(x.summary), r: x.rating && x.rating.average, plat: ch.name || '', w: x.weight || 0 };
+    return { s: 'tvm', id: x.id, t: 'tv', title: x.name, poster: x.image ? (x.image.medium || x.image.original) : '', back: '', y: year(x.premiered), ov: strip(x.summary), r: x.rating && x.rating.average, plat: ch.name || '', w: x.weight || 0, g: x.genres || [], ty: x.type || '' };
   }
   function fromTmdb(x, t, plat) {
     var type = x.media_type || t || (x.first_air_date !== undefined ? 'tv' : 'movie');
@@ -577,11 +592,13 @@
   var token = 0;
   var ALIAS = { peliculas: 'explorar', series: 'explorar', gratis: 'explorar', clasicos: 'explorar', ajustes: 'perfil' };
   function current() { var h = (location.hash || '#inicio').slice(1) || 'inicio'; return ALIAS[h] || h; }
+  function tabs() { return isKid() ? TABS.filter(function (t) { return t[0] !== 'en-vivo' && t[0] !== 'futbol'; }) : TABS; }
   function drawNav() {
     var h = current();
-    var html = TABS.map(function (t) { return '<a href="#' + t[0] + '"' + (h === t[0] ? ' class="on" aria-current="page"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></a>'; }).join('');
+    document.documentElement.classList.toggle('kid', isKid());
+    var html = tabs().map(function (t) { return '<a href="#' + t[0] + '"' + (h === t[0] ? ' class="on" aria-current="page"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></a>'; }).join('');
     document.getElementById('nav').innerHTML = html;
-    document.getElementById('tabs').innerHTML = TABS.filter(function (t) { return t[0] !== 'buscar'; }).map(function (t) { return '<a href="#' + t[0] + '"' + (h === t[0] ? ' class="on" aria-current="page"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></a>'; }).join('');
+    document.getElementById('tabs').innerHTML = tabs().filter(function (t) { return t[0] !== 'buscar'; }).map(function (t) { return '<a href="#' + t[0] + '"' + (h === t[0] ? ' class="on" aria-current="page"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></a>'; }).join('');
     var sb = document.getElementById('srchbtn'); if (sb) sb.innerHTML = ic('search');
     if (miniOk() && !document.getElementById('minibtn')) {
       var mb = document.createElement('button'); mb.id = 'minibtn'; mb.className = 'minibtn'; mb.setAttribute('data-act', 'mini'); mb.title = 'Kinora Mini: ventana flotante encima de todo';
@@ -592,6 +609,7 @@
   }
   function route() {
     if (!S.onb) { onboarding(); return; }
+    if (isKid() && /^(en-vivo|futbol)$/.test(current())) { location.replace('#inicio'); return; }
     var h = current(), raw = (location.hash || '').slice(1);
     if (raw === 'clasicos') ex.t = 'ia'; else if (raw === 'peliculas') ex.t = 'movie'; else if (raw === 'series') ex.t = 'tv'; else if (raw === 'gratis') ex.free = true;
     drawNav();
@@ -652,7 +670,7 @@
       if (tvLike() && !S.sync && window.KinoraCloud && S.pairHide !== true) html = '<section class="row pairrow">' + pairHTML(true).replace('</div>', '') + '<button class="btn ghost sm" data-act="pairhide">Ahora no</button></div></section>' + html;
       var apps = APPS.filter(function (a) { return owns(a.id); });
       html += '<section class="row"><button class="tonight" data-act="tonight">' + ic('spark') + '<span class="grow"><b>¿Qué vemos hoy?</b><small>Tres respuestas, tres opciones de tus apps. También para votar en familia.</small></span>' + ic('next') + '</button></section>';
-      html += todayRow(follows);
+      if (!isKid()) html += todayRow(follows);
       html += continueRow();
       html += topRow(o.top || []);
       var mine = forYou(shows);
@@ -779,7 +797,7 @@
     return '<button class="tile" data-act="golive" data-i="' + i + '" style="background:' + c.c + '"><span class="dot"></span>' + (cont ? '<small>Continuar</small>' : '') + '<span>' + esc(c.n) + '</span>' + (a && a.now ? '<em class="tnow">' + esc(a.now.t) + '</em>' : '') + '</button>';
   }
   function homeTvm() {
-    return freshShows().then(function (all) {
+    return freshShows().then(kidKeep).then(function (all) {
       var pool = all;
       var hero = pool.filter(function (x) { var a = appFor(x.plat); return a && owns(a.id); }).slice(0, 5);
       if (hero.length < 3) hero = pool.slice(0, 5);
@@ -987,7 +1005,7 @@
   /* ---------- Explorar ---------- */
   var ex = { t: 'tv', g: '', mine: true, page: 1, plat: '', free: false };
   VIEWS.explorar = function () {
-    var seg = '<div class="seg" role="tablist"><button role="tab" data-act="ext" data-t="tv"' + (ex.t === 'tv' ? ' class="on" aria-selected="true"' : '') + '>Series</button><button role="tab" data-act="ext" data-t="movie"' + (ex.t === 'movie' ? ' class="on" aria-selected="true"' : '') + '>Películas</button><button role="tab" data-act="ext" data-t="ia"' + (ex.t === 'ia' ? ' class="on" aria-selected="true"' : '') + '>Clásicos</button></div>';
+    var seg = '<div class="seg" role="tablist"><button role="tab" data-act="ext" data-t="tv"' + (ex.t === 'tv' ? ' class="on" aria-selected="true"' : '') + '>Series</button><button role="tab" data-act="ext" data-t="movie"' + (ex.t === 'movie' ? ' class="on" aria-selected="true"' : '') + '>Películas</button>' + (isKid() ? '' : '<button role="tab" data-act="ext" data-t="ia"' + (ex.t === 'ia' ? ' class="on" aria-selected="true"' : '') + '>Clásicos</button>') + '</div>';
     if (ex.t === 'ia') return '<div class="head"><h1>Explorar</h1><p>Miles de películas de dominio público, completas y gratis, desde el Internet Archive.</p></div>' + seg +
       '<div class="chips">' + IAG.map(function (g) { return '<button class="chip' + (ex.ig === g[0] || (!ex.ig && !g[0]) ? ' on' : '') + '" data-act="exig" data-g="' + g[0] + '">' + esc(g[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="grid" id="iagrid"></div><div class="morewrap"><button class="btn" id="iamore" data-act="iamore" hidden>Ver más</button></div>';
@@ -1098,7 +1116,7 @@
           else items.push(fromTmdb(x));
         });
         return { items: items, people: people };
-      }) : tvm('/search/shows?q=' + encodeURIComponent(aliasQ(lastQ))).then(function (d) { return { items: d.map(function (x) { return fromTvm(x.show); }), people: [] }; });
+      }) : tvm('/search/shows?q=' + encodeURIComponent(aliasQ(lastQ))).then(function (d) { return { items: kidKeep(d.map(function (x) { return fromTvm(x.show); })), people: [] }; });
       var asked = lastQ, fq = fold(lastQ), ask = S.key ? parseAsk(lastQ) : null;
       if (ask) askPicks(ask).then(function (l) {
         var box = document.getElementById('askbox'); if (!box || asked !== lastQ) return;
@@ -1107,7 +1125,7 @@
       var askHTML = ask ? '<section class="askbox" id="askbox"><div class="rh"><h2>' + ic('spark') + 'Kinora te propone</h2></div><div class="chips" style="padding-top:0">' + ask.labels.map(function (x) { return '<span class="chip on">' + esc(x) + '</span>'; }).join('') + '</div><div class="qvlist pad"><p class="note">Buscando en tus apps…</p></div></section>' : '';
       var own = playable().filter(function (f) { return fold(f.title + ' ' + (f.orig || '') + ' ' + f.dir + ' ' + f.g.join(' ') + ' pelicula').indexOf(fq) >= 0; }).map(filmItem);
       job = job.then(function (r) { r.items = own.concat(r.items); return r; }, function (e) { if (own.length) return { items: own, people: [] }; throw e; });
-      var iaJob = lastQ.length < 3 ? Promise.resolve([]) : iaSearch({ q: lastQ, rows: 16 }).catch(function () { return []; });
+      var iaJob = lastQ.length < 3 || isKid() ? Promise.resolve([]) : iaSearch({ q: lastQ, rows: 16 }).catch(function () { return []; });
       job = job.catch(function (e) { return iaJob.then(function (l) { if (l.length) return { items: [], people: [] }; throw e; }); });
       job.then(function (r) {
         if (asked !== lastQ) return;
@@ -2410,12 +2428,18 @@
     }).join('') + '</div>';
   }
   VIEWS.perfil = function () {
+    if (isKid()) return '<div class="head"><h1>¿Quién está viendo?</h1></div><div class="form"><div class="box"><div class="profiles">' + // perfil infantil: solo cambiar de perfil (con PIN)
+      S.profiles.map(function (x) { return '<button class="prof' + (x.id === S.cur ? ' on' : '') + '" data-act="prof" data-id="' + esc(x.id) + '"><span class="avatar" style="background:' + esc(x.color) + '">' + esc(initials(x.name)) + '</span>' + esc(x.name) + '</button>'; }).join('') + '</div></div></div>';
     return '<div class="head"><h1>Perfil</h1><p>' + (S.sync ? 'Sincronizado con los dispositivos de tu familia.' : 'Todo se guarda en este dispositivo.') + '</p></div><div class="form">' +
       '<div class="box"><h2>¿Quién está viendo?</h2><p>Cada persona tiene su propia lista.</p><div class="profiles">' +
       S.profiles.map(function (x) { return '<button class="prof' + (x.id === S.cur ? ' on' : '') + '" data-act="prof" data-id="' + esc(x.id) + '"><span class="avatar" style="background:' + esc(x.color) + '">' + esc(initials(x.name)) + '</span>' + esc(x.name) + '</button>'; }).join('') +
       '<button class="prof add" data-act="addprof"><span class="avatar">＋</span>Agregar</button></div>' +
-      '<form class="field" id="profform" hidden style="margin-top:14px"><input id="profname" placeholder="Nombre" maxlength="20" autocomplete="off"><button class="btn acc">Crear perfil</button></form>' +
-      (S.profiles.length > 1 ? '<p style="margin:12px 0 0"><button class="btn sm ghost" data-act="delprof">Borrar el perfil «' + esc(prof().name) + '»</button></p>' : '') + '</div>' +
+      '<form id="profform" hidden style="margin-top:14px"><div class="field"><input id="profname" placeholder="Nombre" maxlength="20" autocomplete="off"><button class="btn acc">Crear perfil</button></div>' +
+      '<label class="kidchk"><input type="checkbox" id="profkid" data-act="kidtoggle"> Perfil infantil <small>solo contenido para niños, sin En vivo ni Fútbol</small></label>' +
+      '<div id="kidopts" hidden class="kidopts"><label>PIN para salir del perfil <input id="profpin" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 números" autocomplete="off"></label>' +
+      '<label>Tiempo por día <select id="proflim"><option value="0">Sin límite</option><option value="30">30 min</option><option value="60" selected>1 hora</option><option value="90">1 h 30 min</option><option value="120">2 horas</option></select></label></div></form>' +
+      kidAdmin() +
+      (S.profiles.length > 1 && !isKid() ? '<p style="margin:12px 0 0"><button class="btn sm ghost" data-act="delprof">Borrar el perfil «' + esc(prof().name) + '»</button></p>' : '') + '</div>' +
 
       '<div class="box"><h2>Mis apps</h2><p>Toca las que tienes. Las destacamos, abrimos los títulos ahí y aparecen en tu inicio.</p>' + appsGrid() + '</div>' + pushBox() + usageBox() +
 
@@ -2469,7 +2493,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 36; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 37; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2885,6 +2909,46 @@
       '<div class="chips">' + chip('kick', true, 'Partido por empezar') + chip('eps', true, 'Capítulos nuevos') + '</div>' +
       '<p class="note">Avisa de los equipos con estrella en Fútbol y de las series con campana.</p><button class="btn ghost" data-act="pushoff">Desactivar en este ' + (devLabel() === 'PC' ? 'PC' : 'celular') + '</button></div>';
   }
+  function kidAdmin() { // ajustes de los perfiles infantiles (solo desde un perfil de adulto)
+    if (isKid()) return '';
+    var kids = S.profiles.filter(function (x) { return x.kids; }); if (!kids.length) return '';
+    var used = kidUsed();
+    return kids.map(function (k) {
+      var u = Math.round((used[k.id] || 0) / 60);
+      return '<div class="kidadmin"><b>' + esc(k.name) + '</b> · perfil infantil · hoy ' + u + ' min' + (k.lim ? ' de ' + k.lim : '') + '<div class="chips">' +
+        [0, 30, 60, 90, 120].map(function (v) { return '<button class="chip' + ((k.lim || 0) === v ? ' on' : '') + '" data-act="kidlim" data-id="' + esc(k.id) + '" data-v="' + v + '">' + (v ? (v < 60 ? v + ' min' : v % 60 ? Math.floor(v / 60) + ' h ' + v % 60 : v / 60 + ' h') : 'Sin límite') + '</button>'; }).join('') + '</div></div>';
+    }).join('');
+  }
+  function kidUsed() { var d = new Date().toDateString(); if (!S.kidUse || S.kidUse.d !== d) S.kidUse = { d: d }; return S.kidUse; }
+  function switchProf(id) {
+    var to = S.profiles.filter(function (x) { return x.id === id; })[0]; if (!to || id === S.cur) { route(); return; }
+    var from = prof();
+    function go() { S.cur = id; save(); kidLock(); toast('Hola, ' + to.name); route(); }
+    if (from && from.kids && !to.kids && from.pin) askPin(from, go); else go();
+  }
+  function askPin(kp, ok, msg) {
+    openLayer('<div class="welcome pinbox"><p class="wb-k">' + esc(msg || 'Salir del perfil infantil') + '</p><h2>Escribe el PIN</h2><p class="note">El PIN de 4 números que se eligió al crear el perfil de ' + esc(kp.name) + '.</p>' +
+      '<form id="pinform" class="field"><input id="pinin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN"><button class="btn acc">Aceptar</button></form></div>', 'sheet wbsheet');
+    var inp = document.getElementById('pinin'); setTimeout(function () { inp.focus(); }, 80);
+    function check() { if (inp.value === kp.pin) { closeLayer(); ok(); } else if (inp.value.length >= 4) { inp.value = ''; toast('PIN incorrecto'); } }
+    inp.addEventListener('input', function () { if (inp.value.length === 4) check(); });
+    document.getElementById('pinform').addEventListener('submit', function (e) { e.preventDefault(); check(); });
+  }
+  // Tiempo de pantalla: cuenta mientras Kinora está a la vista en un perfil infantil
+  function kidLock() {
+    var p = prof(), over = p && p.kids && p.lim && (kidUsed()[p.id] || 0) >= p.lim * 60, el = document.getElementById('kidlock');
+    if (!over) { if (el) el.remove(); return; }
+    if (el) return;
+    el = document.createElement('div'); el.id = 'kidlock'; el.className = 'kidlock';
+    el.innerHTML = '<div><div class="kl-ic">🌙</div><h2>Se acabó el tiempo de hoy</h2><p>' + esc(p.name) + ', ya viste ' + (p.lim < 60 ? p.lim + ' minutos' : p.lim % 60 ? Math.floor(p.lim / 60) + ' h ' + p.lim % 60 + ' min' : p.lim / 60 + (p.lim === 60 ? ' hora' : ' horas')) + ' hoy. ¡Mañana hay más!</p><button class="btn acc kf" data-act="kidunlock">Soy un adulto</button></div>';
+    document.body.appendChild(el); stopPreview(); stopLive && stopLive();
+    [].forEach.call(document.querySelectorAll('video'), function (v) { try { v.pause(); } catch (e) {} });
+    setTimeout(function () { var b = el.querySelector('.btn'); if (b) b.focus(); }, 50);
+  }
+  setInterval(function () {
+    var p = prof(); if (!p || !p.kids || !p.lim || document.hidden) return;
+    var u = kidUsed(); u[p.id] = (u[p.id] || 0) + 15; persist(); kidLock();
+  }, 15000);
   function usageBox() {
     var m = (S.usage || {})[ymNow()] || {}, tot = {}, day = new Date().getDate(), devs = Object.keys(m).length;
     Object.keys(m).forEach(function (dv) { for (var pid in m[dv]) for (var k in m[dv][pid]) tot[k] = (tot[k] || 0) + m[dv][pid][k]; });
@@ -2981,6 +3045,7 @@
       case 'protest': protectorOn(false); break;
       case 'protoggle': S.protector = S.protector === false; save(); route(); break;
       case 'pairsend': pairSendUI(); break;
+      case 'kidunlock': (function () { var kp = prof(); askPin(kp, function () { var other = S.profiles.filter(function (x) { return !x.kids; })[0]; if (other) { S.cur = other.id; save(); } else { kp.lim = 0; save(); } kidLock(); route(); }, 'Tiempo terminado'); })(); break;
       case 'pushon': pushOn(); break;
       case 'pushoff': pushOff(); break;
       case 'pushrecheck': push.st = ''; route(); break;
@@ -3001,7 +3066,9 @@
       case 'roomshare': if (room) shareLink(roomLink(room.o), 'Veamos juntos «' + room.o.t + '»'); break;
       case 'herovid': S.heroVid = S.heroVid === false; save(); route(); break;
       case 'introtest': if (window.KinoraIntro) window.KinoraIntro.play(S.introSnd !== false); break;
-      case 'prof': S.cur = el.getAttribute('data-id'); save(); toast('Hola, ' + prof().name); route(); break;
+      case 'prof': switchProf(el.getAttribute('data-id')); break;
+      case 'kidlim': (function () { var kp = S.profiles.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (kp) { kp.lim = +el.getAttribute('data-v'); S.ts = S.ts || {}; save(); route(); } })(); break;
+      case 'kidtoggle': var kc = document.getElementById('kidopts'); if (kc) kc.hidden = !el.checked; break;
       case 'addprof': var f = document.getElementById('profform'); f.hidden = false; document.getElementById('profname').focus(); break;
       case 'delprof':
         S.profiles = S.profiles.filter(function (x) { return x.id !== S.cur; });
@@ -3056,7 +3123,12 @@
         function (e) { btn.disabled = false; btn.textContent = 'Conectar'; toast(e.message === 'nosql' ? 'Falta pegar y correr el código SQL (paso 2)' : e.message === 'badkey' ? 'La clave no es válida' : 'No se pudo conectar. Revisa la URL.'); });
     } else if (f.id === 'profform') {
       var n = document.getElementById('profname').value.trim(); if (!n) return;
-      var p = { id: 'p' + Date.now(), name: n, color: COLORS[S.profiles.length % COLORS.length] };
+      var p = { id: 'p' + Date.now(), name: n, color: COLORS[S.profiles.length % COLORS.length] }, kidc = document.getElementById('profkid');
+      if (kidc && kidc.checked) {
+        var pin = (document.getElementById('profpin').value || '').replace(/\D/g, '');
+        if (pin.length !== 4) { toast('Elige un PIN de 4 números para salir del perfil infantil'); return; }
+        p.kids = true; p.pin = pin; p.lim = +document.getElementById('proflim').value || 0; p.color = '#22c55e';
+      }
       S.profiles.push(p); S.cur = p.id; save(); route();
     } else if (f.id === 'm3uform') {
       var u = document.getElementById('m3uin').value.trim();
@@ -3132,7 +3204,7 @@
     syncNow();
     if (!S.onb || S.intro === false || !window.KinoraIntro) { route(); return; }
     window.KinoraIntro.who({ profiles: S.profiles, cur: S.cur, sound: S.introSnd !== false,
-      onPick: function (id) { S.cur = id; save(); route(); },
+      onPick: function (id) { switchProf(id); },
       onDone: function () {},
       onManage: function () { if (current() === 'perfil') route(); else location.hash = 'perfil'; } });
   }

@@ -1106,3 +1106,13 @@ body.protector-on{overflow:hidden}
 .box .btn svg{width:18px;height:18px}
 .pairrow{padding:0 var(--gut)}.pairrow .pairbox{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:24px}
 .pairrow .pairbox>*{grid-column:1}.pairrow .paircode{grid-column:2;grid-row:1/4;margin:0}.pairrow .btn.sm{grid-column:1;justify-self:start;margin-top:4px}
+/* ---------- Perfil infantil ---------- */
+.kidchk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 0;font-weight:700;cursor:pointer}
+.kidchk input{width:22px;height:22px;accent-color:#22c55e}.kidchk small{flex-basis:100%;font-weight:400;color:var(--dim);margin-left:30px}
+.kidopts{display:grid;gap:10px;margin:12px 0 0 30px}.kidopts label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--dim)}
+.kidopts input,.kidopts select{font:inherit;font-size:16px;color:#fff;background:var(--bg3);border:1px solid #ffffff22;border-radius:12px;padding:10px 12px;max-width:240px}
+.kidadmin{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:#22c55e14;border:1px solid #22c55e33}.kidadmin .chips{margin-top:8px}
+.pinbox .field input{font:800 28px Sora,monospace;letter-spacing:.4em;max-width:200px}
+.kidlock{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 30%,#1e3a5f,#070b16)}
+.kidlock h2{font:800 clamp(28px,4vw,44px)/1.1 Sora,sans-serif;margin:10px 0}.kidlock p{color:#cfd8ea;max-width:440px;margin:0 auto 22px}.kl-ic{font-size:64px}
+html.kid #top{background:linear-gradient(180deg,#0b3b2e,#0000)}
