@@ -103,9 +103,10 @@
     }
     function retry() { if (closed) return; tries++; setTimeout(connect, Math.min(15000, 1000 * Math.pow(2, tries))); if (tries === 3 && on.error) on.error('offline'); }
     function count() {
-      if (!on.people) return;
-      var list = []; for (var k in members) list.push(((members[k] || [])[0] || {}).name || 'Alguien');
-      on.people(list);
+      var list = [], full = [];
+      for (var k in members) { var mt = (members[k] || [])[0] || {}; list.push(mt.name || 'Alguien'); full.push(mt); }
+      if (on.people) on.people(list);
+      if (on.members) on.members(full);
     }
     function send(payload) {
       if (!joined) { if (queue.length < 20) queue.push(payload); return; }

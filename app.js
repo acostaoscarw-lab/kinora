@@ -279,6 +279,8 @@
     d.m3u = d.m3u || [];
     d.key = d.key || '';
     d.dlinks = d.dlinks || {};
+    d.dev = d.dev || ('d' + Math.random().toString(36).slice(2, 10)); // identifica este dispositivo (no se sincroniza)
+    for (var um in d.usage || {}) { var uv = d.usage[um]; for (var uk in uv) { var inner = uv[uk]; for (var uk2 in inner) { if (typeof inner[uk2] === 'number') { var fix = {}; fix[uk] = inner; d.usage[um] = {}; d.usage[um][d.dev] = fix; } break; } break; } } // formato anterior
     if (d.chv !== 2) { d.lastCh = null; d.chv = 2; } // la lista de canales cambió de orden
     return d;
   }
@@ -296,6 +298,7 @@
     for (var pid in S.lists) o['l:' + pid] = JSON.stringify(S.lists[pid]);
     for (var fid in S.follow || {}) o['f:' + fid] = JSON.stringify(S.follow[fid]);
     for (var tid in S.teams || {}) o['t:' + tid] = JSON.stringify(S.teams[tid]);
+    o.u = JSON.stringify(S.usage || {});
     return o;
   }
   var lastParts = parts();
@@ -307,7 +310,7 @@
     lastParts = cur;
     if (S.sync) S.sync.dirty = 1;
   }
-  function payload() { return { v: 1, profiles: S.profiles, lists: S.lists, prog: S.prog || {}, apps: S.apps, region: S.region, key: S.key, m3u: S.m3u, ixf: S.ixf || {}, follow: S.follow || {}, teams: S.teams || {}, dlinks: S.dlinks || {}, ts: S.ts || {}, gone: S.gone || {} }; }
+  function payload() { return { v: 1, usage: S.usage || {}, profiles: S.profiles, lists: S.lists, prog: S.prog || {}, apps: S.apps, region: S.region, key: S.key, m3u: S.m3u, ixf: S.ixf || {}, follow: S.follow || {}, teams: S.teams || {}, dlinks: S.dlinks || {}, ts: S.ts || {}, gone: S.gone || {} }; }
   function mergeRemote(R) { // devuelve { changed: cambió algo aquí, ahead: este dispositivo tiene algo que la nube no }
     var res = { changed: false, ahead: false };
     if (!R || !R.v) { res.ahead = true; return res; }
@@ -353,6 +356,14 @@
     var rp = R.prog || {};
     for (k in rp) { var lp = S.prog[k] = S.prog[k] || {}; for (var f in rp[k]) if (!lp[f] || rp[k][f].at > lp[f].at) lp[f] = rp[k][f]; }
     for (k in S.prog) for (var g in S.prog[k]) if (!rp[k] || !rp[k][g] || rp[k][g].at < S.prog[k][g].at) res.ahead = true;
+    S.usage = S.usage || {}; // cada dispositivo cuenta lo suyo: se toma el mayor por contador
+    var ru = R.usage || {};
+    for (var ym in ru) for (var dv in ru[ym]) for (var pp in ru[ym][dv]) for (var ap in ru[ym][dv][pp]) {
+      var L1 = S.usage[ym] = S.usage[ym] || {}, L2 = L1[dv] = L1[dv] || {}, L3 = L2[pp] = L2[pp] || {};
+      if ((ru[ym][dv][pp][ap] || 0) > (L3[ap] || 0)) L3[ap] = ru[ym][dv][pp][ap];
+    }
+    for (var ym2 in S.usage) for (var dv2 in S.usage[ym2]) for (var pp2 in S.usage[ym2][dv2]) for (var ap2 in S.usage[ym2][dv2][pp2])
+      if ((S.usage[ym2][dv2][pp2][ap2] || 0) > (((((ru[ym2] || {})[dv2] || {})[pp2] || {})[ap2]) || 0)) res.ahead = true;
     S.ixf = S.ixf || {};
     for (k in R.ixf || {}) if (!S.ixf[k]) S.ixf[k] = R.ixf[k];
     for (k in S.ixf) if (!(R.ixf || {})[k]) res.ahead = true;
@@ -1271,6 +1282,7 @@
     if (!c || !st) return;
     stopLive();
     st.classList.remove('idle');
+    setTimeout(function () { var nb = st.querySelector('.nowbar'); if (nb && !nb.querySelector('.sendtv') && i < CHANNELS.length) nb.insertAdjacentHTML('beforeend', sendBtn('data-i="' + i + '"')); }, 0);
     ambTok++; setAmb(hexRGB(c.c) || AMB0);
     playing = i;
     if (i < CHANNELS.length) { S.lastCh = i; save(); }
@@ -2085,7 +2097,7 @@
       }).join('') + '</div>';
       if (d && d.ve) html += '<p class="note pad">Estadio: ' + esc(d.ve) + '</p>';
     }
-    if (m.st !== 'post') html += dplusBlock(m);
+    if (m.st !== 'post') html += dplusBlock(m) + '<div class="pad">' + sendBtn('data-match="' + esc(m.id) + '"') + '</div>';
     if (m.st === 'pre') html += '<div class="pad mt"><button class="btn" data-act="mics" data-id="' + esc(m.id) + '">' + ic('cal') + 'Agregar a mi calendario</button></div>';
     return html;
   }
@@ -2142,7 +2154,7 @@
   var pushed = false, needRoute = false;
   function back() { if (pushed) { pushed = false; history.back(); } else closeLayer(); }
   function closeLayer() {
-    voteEnd();
+    voteEnd(); roomEnd();
     if ($layer.__amb) { document.documentElement.style.setProperty('--amb', $layer.__amb); $layer.__amb = ''; }
     $layer.hidden = true; $layer.innerHTML = ''; document.body.style.overflow = '';
     var f = document.querySelector('.kf'); if (f) f.focus({ preventScroll: true });
@@ -2195,6 +2207,7 @@
       : '<a class="btn main" href="' + esc(jw(it.title)) + '" target="_blank" rel="noopener">' + ic('search') + 'Buscar dónde ver</a>';
     var has = inList(it) >= 0, fol = it.t === 'tv' && !SNAP ? followIdx(it) >= 0 : null;
     return '<div class="cta">' + main + (fol != null ? '<button class="btn follow' + (fol ? ' on' : '') + '" data-act="follow" aria-pressed="' + fol + '" aria-label="' + (fol ? 'Siguiendo' : 'Seguir') + '">' + ic('bell') + '<span>' + (fol ? 'Siguiendo' : 'Seguir') + '</span></button>' : '') + (it.trailer ? '<button class="btn" data-act="trailer" data-k="' + esc(it.trailer) + '">' + ic('film') + '<span>Tráiler</span></button>' : '') +
+      sendBtn('data-s="' + it.s + '" data-id="' + esc(it.id) + '" data-t="' + it.t + '"') + (a && !SNAP ? '<button class="btn wtg" aria-label="Ver juntos" data-act="roomnew" data-wt="' + esc(it.title) + '" data-wa="' + esc(a.n) + '" data-wh="' + esc(openUrl(a, it.title)) + '">' + ic('vote') + '<span>Ver juntos</span></button>' : '') +
       '<button class="btn round" data-act="toggle" aria-label="' + (has ? 'Quitar de Mi lista' : 'Guardar en Mi lista') + '">' + ic(has ? 'check' : 'plus') + '</button>' +
       (navigator.share && !SNAP ? '<button class="btn round" data-act="share" aria-label="Compartir">' + ic('share') + '</button>' : '') + '</div>';
   }
@@ -2497,7 +2510,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 32; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 33; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2679,6 +2692,98 @@
       hiddenAt = 0;
     });
   })();
+  /* ---------- El celular como control: «Enviar al TV» por el canal de la familia (nube) ---------- */
+  var home = { ch: null, key: '', tvs: [] };
+  function devLabel() { return tvLike() ? 'TV' : ('ontouchstart' in window && innerWidth < 900) ? 'Celular' : 'PC'; }
+  function homeJoin() {
+    var c = S.sync; if (!c || !window.KinoraCloud) { if (home.ch) { home.ch.close(); home.ch = null; } return; }
+    var key = c.u + '|' + c.f; if (home.ch && home.key === key) return;
+    if (home.ch) home.ch.close();
+    home.key = key; home.tvs = [];
+    home.ch = KinoraCloud.channel(c, 'kinora-home-' + c.f, S.dev, { name: voteName() + ' · ' + devLabel(), tv: tvLike() ? 1 : 0 }, {
+      msg: function (m) {
+        if (!tvLike()) return;
+        var who = m.from ? ' desde ' + m.from : '';
+        if (m.k === 'open') { if (prot.el) protectorOff(); openDetail(m.s, m.id, m.t); toast('Abierto' + who); }
+        else if (m.k === 'match') { if (prot.el) protectorOff(); location.hash = 'futbol'; setTimeout(function () { loadFut().then(function () { openMatch(m.id); }); }, 400); toast('Partido abierto' + who); }
+        else if (m.k === 'live') { if (prot.el) protectorOff(); S.pending = +m.i; if (current() === 'en-vivo') play(+m.i); else location.hash = 'en-vivo'; toast('Canal abierto' + who); }
+      },
+      members: function (list) { home.tvs = list.filter(function (x) { return x.tv; }); paintSend(); }
+    });
+  }
+  function paintSend() {
+    var on = !tvLike() && home.tvs.length > 0;
+    [].forEach.call(document.querySelectorAll('.sendtv'), function (b) { b.hidden = !on; });
+  }
+  function sendBtn(attrs) { return '<button class="btn sendtv" aria-label="Enviar al TV"' + (!tvLike() && home.tvs.length ? '' : ' hidden') + ' data-act="sendtv" ' + attrs + '>' + ic('tv') + '<span>Enviar al TV</span></button>'; }
+  function sendToTV(m) {
+    if (!home.ch) return;
+    m.from = voteName(); home.ch.send(m);
+    toast('Enviado al TV');
+  }
+  /* ---------- Ver juntos en cualquier app: sala, «listo», cuenta regresiva común y emojis ---------- */
+  var room = null;
+  function roomName() { return voteName(); }
+  function roomLink(o) { return location.origin + location.pathname + '#sala=' + KinoraCloud.pack({ u: o.u, k: o.k, c: o.c, t: o.t, a: o.a, h: o.h, w: voteName() }); }
+  function roomStart(w) {
+    var cfg = cloudCfg(); if (!cfg) { toast('Ver juntos necesita la nube conectada (Perfil → Sincroniza tus dispositivos)'); return; }
+    var o = { u: cfg.u, k: cfg.k, c: KinoraCloud.rnd(10), t: w.t, a: w.a, h: w.href, host: true };
+    roomOpen(o); shareLink(roomLink(o), 'Veamos juntos «' + w.t + '» en ' + w.a);
+  }
+  function roomOpen(o) {
+    roomEnd();
+    room = { o: o, me: S.dev + KinoraCloud.rnd(4), ready: {}, people: [], host: !!o.host, go: 0 };
+    var r = room;
+    r.ch = KinoraCloud.channel({ u: o.u, k: o.k }, 'kinora-sala-' + o.c, r.me, { name: roomName() }, {
+      joined: function () { r.ch.send({ k: 'hello', from: r.me }); },
+      msg: function (m) {
+        if (room !== r || m.from === r.me) return;
+        if (m.k === 'ready') { r.ready[m.from] = { n: m.n, on: m.on }; roomDraw(); }
+        else if (m.k === 'hello') { if (r.ready[r.me]) r.ch.send({ k: 'ready', from: r.me, n: roomName(), on: r.ready[r.me].on }); }
+        else if (m.k === 'go') roomCount(m.at);
+        else if (m.k === 'emo') roomEmo(m.e, m.n);
+        else if (m.k === 'pause') { toast(m.n + ' pausó · esperen'); r.go = 0; }
+      },
+      people: function (l) { if (room === r) { r.people = l; roomDraw(); } },
+      error: function () { toast('No se pudo conectar la sala'); }
+    });
+    openLayer('<div class="room" id="room"></div>', 'sheet roomsheet');
+    roomDraw();
+  }
+  function roomDraw() {
+    var r = room, box = document.getElementById('room'); if (!r || !box) return;
+    var o = r.o, me = r.ready[r.me], others = Object.keys(r.ready).filter(function (k) { return k !== r.me; }).map(function (k) { return r.ready[k]; });
+    var named = {}; others.forEach(function (x) { named[x.n] = 1; });
+    var waiting = r.people.slice(); waiting.splice(waiting.indexOf(roomName()), waiting.indexOf(roomName()) >= 0 ? 1 : 0);
+    var list = [{ n: roomName() + ' (tú)', on: me && me.on }].concat(others, waiting.filter(function (n) { return !named[n]; }).map(function (n) { return { n: n, on: false }; }));
+    box.innerHTML = '<p class="wb-k">Ver juntos</p><h2>' + esc(o.t) + '</h2><p class="note">' + esc(o.a) + ' · ' + Math.max(1, r.people.length) + (r.people.length > 1 ? ' personas en la sala' : ' persona en la sala') + '</p>' +
+      '<ol class="rsteps"><li>Abre <b>' + esc(o.a) + '</b> en tu TV o celular y deja «' + esc(o.t) + '» en pausa al inicio.</li><li>Toca <b>Estoy listo</b>.</li><li>Cuando todos estén listos, ' + (r.host ? 'toca <b>Empezar</b>' : 'quien creó la sala toca Empezar') + ' y denle play en el 0.</li></ol>' +
+      '<ul class="rppl">' + list.map(function (x) { return '<li class="' + (x.on ? 'on' : '') + '">' + esc(x.n) + '<span>' + (x.on ? '✓ listo' : 'preparándose…') + '</span></li>'; }).join('') + '</ul>' +
+      '<div class="acts">' + (o.h ? '<a class="btn" href="' + esc(o.h) + '" target="_blank" rel="noopener">' + ic('play') + 'Abrir ' + esc(o.a) + '</a>' : '') +
+      '<button class="btn ' + (me && me.on ? '' : 'acc') + '" data-act="roomready">' + (me && me.on ? 'Ya no estoy listo' : 'Estoy listo') + '</button>' +
+      (r.host ? '<button class="btn main" data-act="roomgo">' + ic('play') + 'Empezar (3, 2, 1)</button>' : '') +
+      '<button class="btn" data-act="roompause">Pausa para todos</button>' + (r.host ? '<button class="btn" data-act="roomshare">' + ic('share') + 'Invitar</button>' : '') + '</div>' +
+      '<div class="remo">' + ['😂', '😱', '😍', '👏', '🔥', '😭'].map(function (e) { return '<button data-act="roomemo" data-e="' + e + '">' + e + '</button>'; }).join('') + '</div><div class="rcount" id="rcount" hidden></div>';
+    if (r.go && r.go > Date.now() - 3000) roomCount(r.go);
+  }
+  function roomCount(at) {
+    var r = room; if (!r) return; r.go = at;
+    (function tick() {
+      var el = document.getElementById('rcount');
+      if (!el || room !== r || r.go !== at) { if (el) el.hidden = true; return; }
+      var left = Math.ceil((at - Date.now()) / 1000);
+      el.hidden = false;
+      el.innerHTML = left > 0 ? '<b>' + left + '</b><span>Prepárense…</span>' : '<b>▶</b><span>¡Denle play ahora!</span>';
+      if (left > -3) setTimeout(tick, 200); else el.hidden = true;
+    })();
+  }
+  function roomEmo(e, n) {
+    var box = document.getElementById('room'); if (!box) return;
+    var f = document.createElement('span'); f.className = 'femo'; f.textContent = e; f.style.left = (15 + Math.random() * 70) + '%';
+    box.appendChild(f); setTimeout(function () { f.remove(); }, 2600);
+    if (n) toast(n + ' ' + e);
+  }
+  function roomEnd() { if (room) { try { room.ch.close(); } catch (e) {} room = null; } }
   /* ---------- ¿Vale lo que pagas?: cuántas veces abres cada app desde Kinora ---------- */
   function ymNow() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
   function countOpen(href) {
@@ -2686,19 +2791,19 @@
     var a = null; APPS.forEach(function (x) { var h = ''; try { h = new URL(x.u).hostname.replace(/^www\./, ''); } catch (e) {} if (h && (host === h || host.slice(-h.length - 1) === '.' + h)) a = x; });
     if (!a && /disneyplus\.com$/.test(host)) a = appById('disney');
     if (!a) return;
-    S.usage = S.usage || {}; var m = S.usage[ymNow()] = S.usage[ymNow()] || {}, pm = m[S.cur] = m[S.cur] || {};
-    pm[a.id] = (pm[a.id] || 0) + 1; persist();
+    S.usage = S.usage || {}; var m = S.usage[ymNow()] = S.usage[ymNow()] || {}, dm = m[S.dev] = m[S.dev] || {}, pm = dm[S.cur] = dm[S.cur] || {};
+    pm[a.id] = (pm[a.id] || 0) + 1; save();
     return a;
   }
   document.addEventListener('click', function (e) { var l = e.target.closest && e.target.closest('a[href^="http"]'); if (l && !l.closest('.prov .note')) { var a = countOpen(l.href); if (a) watchStart(a, l); } }, true);
   function usageBox() {
-    var m = (S.usage || {})[ymNow()] || {}, tot = {}, day = new Date().getDate();
-    Object.keys(m).forEach(function (pid) { for (var k in m[pid]) tot[k] = (tot[k] || 0) + m[pid][k]; });
+    var m = (S.usage || {})[ymNow()] || {}, tot = {}, day = new Date().getDate(), devs = Object.keys(m).length;
+    Object.keys(m).forEach(function (dv) { for (var pid in m[dv]) for (var k in m[dv][pid]) tot[k] = (tot[k] || 0) + m[dv][pid][k]; });
     var mine = APPS.filter(function (a) { return (owns(a.id) && !a.free && !a.music) || tot[a.id]; }), max = 1;
     mine.forEach(function (a) { max = Math.max(max, tot[a.id] || 0); });
     var low = mine.filter(function (a) { return (tot[a.id] || 0) <= 1; });
     var mes = new Date().toLocaleDateString('es-CO', { month: 'long' });
-    return '<div class="box"><h2>¿Vale lo que pagas?</h2><p>Cuántas veces abriste cada app desde Kinora en ' + esc(mes) + ' (en este dispositivo).</p><div class="usage">' + mine.map(function (a) {
+    return '<div class="box"><h2>¿Vale lo que pagas?</h2><p>Cuántas veces se abrió cada app desde Kinora en ' + esc(mes) + (S.sync ? ', sumando ' + (devs > 1 ? 'los ' + devs + ' dispositivos' : 'los dispositivos') + ' de la familia.' : ' en este dispositivo. Con la nube conectada, suma a toda la familia.') + '</p><div class="usage">' + mine.map(function (a) {
       var n = tot[a.id] || 0; return '<div class="ubar"><b>' + esc(a.n) + '</b><i style="width:' + Math.max(2, n / max * 100) + '%;background:' + (n <= 1 ? '#6b6470' : a.c) + '"></i><small>' + n + (n === 1 ? ' vez' : ' veces') + '</small></div>';
     }).join('') + '</div>' + (day >= 10 && low.length ? '<p class="note utip">💡 ' + esc(low.map(function (a) { return a.n; }).join(', ')) + ': casi no ' + (low.length > 1 ? 'las usas' : 'la usas') + ' este mes. Si sigue así, podrías pausar' + (low.length > 1 ? 'las' : 'la') + ' y volver cuando haya algo que quieras ver.</p>' : '<p class="note">Solo cuenta lo que abres desde Kinora, no lo que ves entrando directo a cada app.</p>') + '</div>';
   }
@@ -2786,6 +2891,17 @@
       case 'wbclose': var wc = document.querySelector('.wbcard'); if (wc) wc.remove(); break;
       case 'protest': protectorOn(false); break;
       case 'protoggle': S.protector = S.protector === false; save(); route(); break;
+      case 'sendtv':
+        if (el.getAttribute('data-match')) sendToTV({ k: 'match', id: el.getAttribute('data-match') });
+        else if (el.getAttribute('data-i')) sendToTV({ k: 'live', i: +el.getAttribute('data-i') });
+        else sendToTV({ k: 'open', s: el.getAttribute('data-s'), id: el.getAttribute('data-id'), t: el.getAttribute('data-t') });
+        break;
+      case 'roomnew': roomStart({ t: el.getAttribute('data-wt'), a: el.getAttribute('data-wa'), href: el.getAttribute('data-wh') }); break;
+      case 'roomready': if (room) { var on2 = !(room.ready[room.me] && room.ready[room.me].on); room.ready[room.me] = { n: roomName(), on: on2 }; room.ch.send({ k: 'ready', from: room.me, n: roomName(), on: on2 }); roomDraw(); } break;
+      case 'roomgo': if (room) { var at = Date.now() + 5000; room.ch.send({ k: 'go', from: room.me, at: at }); roomCount(at); } break;
+      case 'roompause': if (room) { room.ch.send({ k: 'pause', from: room.me, n: roomName() }); room.go = 0; toast('Avisamos a todos que pausaste'); } break;
+      case 'roomemo': if (room) { room.ch.send({ k: 'emo', from: room.me, e: el.getAttribute('data-e'), n: roomName() }); roomEmo(el.getAttribute('data-e')); } break;
+      case 'roomshare': if (room) shareLink(roomLink(room.o), 'Veamos juntos «' + room.o.t + '»'); break;
       case 'herovid': S.heroVid = S.heroVid === false; save(); route(); break;
       case 'introtest': if (window.KinoraIntro) window.KinoraIntro.play(S.introSnd !== false); break;
       case 'prof': S.cur = el.getAttribute('data-id'); save(); toast('Hola, ' + prof().name); route(); break;
@@ -2863,10 +2979,16 @@
 
   function handleLink() { // devuelve true si el enlace era una invitación
     var h = location.hash, C = window.KinoraCloud, d;
-    if (!C || !/^#(unir|juntos|votar)=/.test(h)) return false;
+    if (!C || !/^#(unir|juntos|votar|sala)=/.test(h)) return false;
     try { d = C.unpack(h.slice(h.indexOf('=') + 1)); } catch (e) { toast('Ese enlace no es válido'); return false; }
     try { history.replaceState(null, '', location.pathname + '#inicio'); } catch (e) {}
     if (!d || !C.validUrl(d.u) || !d.k) { toast('Ese enlace no es válido'); return false; }
+    if (h.indexOf('#sala=') === 0) {
+      if (!d.c) return false;
+      S.onb = 1; persist(); route();
+      setTimeout(function () { roomOpen({ u: d.u, k: d.k, c: d.c, t: d.t, a: d.a, h: d.h, host: false }); }, 80);
+      return true;
+    }
     if (h.indexOf('#votar=') === 0) {
       if (!d.c || !d.o) return false;
       if (!S.sync || S.sync.u !== d.u) { S.cloud = { u: d.u, k: d.k }; }
@@ -2897,6 +3019,7 @@
   window.addEventListener('hashchange', function () { if (handleLink()) return; if (!$layer.hidden && S.onb) closeLayer(); route(); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') syncNow(); });
   setInterval(function () { if (document.visibilityState === 'visible') syncNow(); }, 60000);
+  setInterval(homeJoin, 20000); // conecta o reconecta el canal de la casa si la nube cambió
   // al abrir: «¿Quién va a ver?» y luego la intro (el toque permite el sonido)
   // Dentro de la app de Kinora para Android TV / Chromecast (ver android/): sin calendario ni compartir
   if (/KinoraTV\//.test(navigator.userAgent)) document.documentElement.classList.add('ktv');
@@ -2910,6 +3033,7 @@
   function launch() {
     setTimeout(goalWatch, 20000);
     if (location.hash === '#protector') { S.onb = S.onb || 0; loadFut().catch(function () {}); protectorOn(true); return; }
+    setTimeout(homeJoin, 1500);
     if (handleLink()) return;
     syncNow();
     if (!S.onb || SNAP || S.intro === false || !window.KinoraIntro) { route(); return; }
