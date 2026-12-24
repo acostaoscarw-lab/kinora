@@ -314,7 +314,20 @@
     var ts = S.ts = S.ts || {}, rts = R.ts || {}, gone = S.gone = S.gone || {}, k, before = JSON.stringify(payload());
     function newer(key) { return (rts[key] || 0) > (ts[key] || 0); }
     function older(key) { return (ts[key] || 0) > (rts[key] || 0); }
-    SYNC_PARTS.forEach(function (key) { if (newer(key) && R[key] !== undefined) { S[key] = R[key]; ts[key] = rts[key]; } else if (older(key)) res.ahead = true; });
+    if (S.joinFresh) { // recién unido con una invitación: lo de la familia reemplaza lo que había en este dispositivo
+      delete S.joinFresh;
+      SYNC_PARTS.forEach(function (key) { if (R[key] !== undefined) S[key] = R[key]; });
+      if ((R.profiles || []).length) { S.profiles = R.profiles; if (!R.profiles.some(function (p) { return p.id === S.cur; })) S.cur = R.profiles[0].id; }
+      ['lists', 'follow', 'teams', 'prog', 'ixf'].forEach(function (key) { if (R[key]) S[key] = R[key]; });
+      S.ts = JSON.parse(JSON.stringify(rts)); S.gone = R.gone || {}; lastParts = parts();
+      res.changed = true; return res;
+    }
+    var empty = function (v) { return v == null || v === '' || (typeof v === 'object' && !Object.keys(v).length); };
+    SYNC_PARTS.forEach(function (key) {
+      if (newer(key) && R[key] !== undefined) { S[key] = R[key]; ts[key] = rts[key]; }
+      else if (older(key)) res.ahead = true;
+      else if (empty(S[key]) && !empty(R[key])) S[key] = R[key]; // sin fecha en ninguno de los dos: llena lo vacío
+    });
     for (k in R.gone || {}) if (R.gone[k] > (gone[k] || 0)) gone[k] = R.gone[k];
     for (k in gone) if (!(R.gone || {})[k]) res.ahead = true;
     var mine = {}, order = [];
@@ -2320,9 +2333,13 @@
       (c.err ? '<span class="status err">No se pudo sincronizar' + (c.err === 'nosql' ? ': falta el paso 3 (código SQL)' : c.err === 'badkey' ? ': revisa la clave' : '') + '</span>'
         : '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Sincronizado' + (c.ok ? ' ' + ago(c.ok) : '') + '</span>') +
       '<p>Perfiles, Mi lista, «Seguir viendo», tus apps y la clave de TMDB se comparten entre todos los dispositivos conectados.</p>' +
-      '<div class="acts"><button class="btn acc" data-act="syncinvite">Agregar otro dispositivo</button><button class="btn" data-act="syncnow">Sincronizar ahora</button><button class="btn ghost" data-act="syncoff">Desconectar</button></div>' +
+      '<div class="acts"><button class="btn acc" data-act="syncinvite">Agregar otro dispositivo</button><button class="btn" data-act="synccopy">Copiar enlace para el TV</button><button class="btn" data-act="syncnow">Sincronizar ahora</button><button class="btn ghost" data-act="syncoff">Desconectar</button></div>' +
       '<p class="note" style="margin-top:10px">Envía el enlace de «Agregar otro dispositivo» solo a tu familia: con él se ven y editan sus perfiles y listas.</p></div>';
-    return '<div class="box"><h2>Sincroniza tus dispositivos</h2><span class="status">No conectado</span>' +
+    var join = '<div class="joinbox"><h3>¿Alguien de tu familia ya la conectó?</h3><p class="note">Pídele que toque <b>Copiar enlace para el TV</b> (o <b>Agregar otro dispositivo</b>) en su Kinora y pega aquí ese enlace.' +
+      (/KinoraTV\//.test(navigator.userAgent) ? ' En el TV, pégalo con el teclado de la app <b>Google TV</b> del celular.' : '') + '</p>' +
+      '<form class="field" id="joinform"><input id="joinin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…/kinora/#unir=…"><button class="btn acc">Unirme</button></form></div>';
+    if (/KinoraTV\//.test(navigator.userAgent)) return '<div class="box"><h2>Sincroniza tus dispositivos</h2><span class="status">No conectado</span><p>Con la nube conectada, este TV tiene los mismos perfiles, listas, clave de TMDB y enlaces de partidos que el resto de la familia.</p>' + join + '</div>';
+    return '<div class="box"><h2>Sincroniza tus dispositivos</h2><span class="status">No conectado</span>' + join +
       '<p>Empieza una película en el celular y termínala en el TV, con los mismos perfiles y listas en toda la familia. También activa «Ver juntos» y la votación en familia.</p>' +
       '<details class="setup"><summary>Conectar (10 minutos, gratis)</summary><p>Usa una base de datos gratuita de Supabase que solo es tuya.</p><ol class="steps"><li>Crea una cuenta gratis en <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener" style="color:var(--acc2)">supabase.com</a> (puedes entrar con GitHub) y luego «New project». Elige la región São Paulo.</li>' +
       '<li>Abre <b>SQL Editor</b>, pega el código de abajo y toca <b>Run</b>.</li>' +
@@ -2334,7 +2351,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 26; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 27; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2441,6 +2458,7 @@
         S.profiles = S.profiles.filter(function (x) { return x.id !== S.cur; });
         delete S.lists[S.cur]; delete S.recent[S.cur]; S.cur = S.profiles[0].id; save(); route(); break;
       case 'syncinvite': shareLink(inviteLink(), 'Únete a Kinora en este dispositivo'); break;
+      case 'synccopy': copyText(inviteLink()).then(function () { toast('Enlace copiado: pégalo en Kinora del TV con el teclado de la app Google TV'); }, function () { toast('No se pudo copiar'); }); break;
       case 'syncnow': el.disabled = true; syncNow().then(function () { toast(S.sync && S.sync.err ? 'No se pudo sincronizar' : 'Sincronizado'); route(); }); break;
       case 'syncoff': if (confirm('¿Desconectar este dispositivo? Lo que ya tienes se queda aquí, pero deja de sincronizarse.')) { S.sync = null; persist(); route(); } break;
       case 'copysql': copyText(window.KinoraCloud.SQL).then(function () { toast('Código copiado'); }, function () { var t = document.getElementById('syncsql'); t.focus(); t.select(); }); break;
@@ -2464,6 +2482,10 @@
       var nm = document.getElementById('onbname').value.trim();
       if (nm) S.profiles[0].name = nm;
       S.onbStep = 2; save(); onbStep = 2; onboarding();
+    } else if (f.id === 'joinform') {
+      var jv = document.getElementById('joinin').value.trim().replace(/\s+/g, ''), jm = /#?unir=([A-Za-z0-9_-]+)/.exec(jv);
+      if (!jm) { toast('Pega el enlace completo de invitación (contiene «#unir=»)'); return; }
+      location.hash = 'unir=' + jm[1]; if (!handleLink()) toast('Ese enlace no es válido');
     } else if (f.id === 'dlform') {
       var du = document.getElementById('dlin').value.trim(), mid = f.getAttribute('data-id');
       if (!/^https:\/\/(www\.|apps\.)?disneyplus\.com\//i.test(du)) { toast('Pega un enlace de Disney+ (empieza con https://www.disneyplus.com/)'); return; }
@@ -2522,7 +2544,7 @@
     if (h.indexOf('#unir=') === 0) {
       if (!d.f) return false;
       // al unirse, lo de la familia manda sobre lo que había en este dispositivo
-      S.sync = { u: d.u, k: d.k, f: d.f }; S.ts = {}; S.gone = {}; lastParts = parts(); S.onb = 1; persist();
+      S.sync = { u: d.u, k: d.k, f: d.f }; S.ts = {}; S.gone = {}; S.joinFresh = true; lastParts = parts(); S.onb = 1; persist();
       if (!$layer.hidden) closeLayer();
       toast('Conectando con tu familia…');
       syncNow().then(function () { toast(S.sync && !S.sync.err ? 'Listo: este dispositivo ya está sincronizado' : 'No se pudo conectar. Revisa tu internet.'); route(); });

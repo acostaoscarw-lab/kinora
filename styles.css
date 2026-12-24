@@ -989,3 +989,5 @@ h3.mt{font-size:16px;margin-bottom:10px}
 .dhero2 .fh-row{max-width:640px}
 .dhero2 .fh-team b,.dhero2 .fh-team small,.dhero2 .fh-mid small,.dhero2 .fh-k{text-shadow:0 2px 12px #000,0 0 3px #000}
 .dhero2 .fh-team .crest{background:#120a16;box-shadow:0 0 0 3px #ffffff22,0 10px 30px #000a}
+.joinbox{margin:14px 0 6px;padding:14px;border-radius:14px;background:var(--bg3)}
+.joinbox h3{font-size:15px;margin:0 0 4px}.joinbox .note{margin:0 0 10px}
