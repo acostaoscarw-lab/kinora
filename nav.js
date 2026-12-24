@@ -64,6 +64,9 @@
     if (slide && slide.parentNode) { slide.parentNode.scrollTo({ left: slide.offsetLeft, behavior: 'smooth' }); return; }
     try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
     catch (e) { el.scrollIntoView(false); }
+    if (el.classList.contains('has-bk')) setTimeout(function () { // la tarjeta crece al elegirla: se vuelve a acomodar cuando termina
+      if (document.activeElement === el) try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } catch (e) {}
+    }, 320);
   }
 
   document.addEventListener('keydown', function (e) {
