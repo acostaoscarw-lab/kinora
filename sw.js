@@ -1,6 +1,6 @@
 /* Guarda la app para que abra rápido y sin conexión; el catálogo siempre se pide en línea. */
-var V = 'kinora-v33';
-var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'nav.js', 'player.js', 'intro.js', 'sync.js', 'espn.js', 'vendor/hls.min.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/mark.svg', 'icons/icon-192.png'];
+var V = 'kinora-v34';
+var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'nav.js', 'player.js', 'intro.js', 'sync.js', 'espn.js', 'vendor/hls.min.js', 'vendor/peerjs.min.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/mark.svg', 'icons/icon-192.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); })); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); })); }));

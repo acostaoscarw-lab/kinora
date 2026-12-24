@@ -668,6 +668,7 @@
       // con tráileres (TMDB), la portada arranca con lo más visto de hoy; la película de Kinora va segunda
       hero = S.key && hero.length ? [hero[0], feat].concat(hero.slice(1)) : [feat].concat(hero);
       var html = heroHTML(hero.slice(0, 6), SNAP ? '' : tonightHTML(follows));
+      if (tvLike() && !S.sync && !SNAP && window.KinoraCloud && S.pairHide !== true) html = '<section class="row pairrow">' + pairHTML(true).replace('</div>', '') + '<button class="btn ghost sm" data-act="pairhide">Ahora no</button></div></section>' + html;
       var apps = APPS.filter(function (a) { return owns(a.id); });
       if (!SNAP) html += '<section class="row"><button class="tonight" data-act="tonight">' + ic('spark') + '<span class="grow"><b>¿Qué vemos hoy?</b><small>Tres respuestas, tres opciones de tus apps. También para votar en familia.</small></span>' + ic('next') + '</button></section>';
       html += todayRow(follows);
@@ -2492,13 +2493,14 @@
       (c.err ? '<span class="status err">No se pudo sincronizar' + (c.err === 'nosql' ? ': falta el paso 3 (código SQL)' : c.err === 'badkey' ? ': revisa la clave' : '') + '</span>'
         : '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Sincronizado' + (c.ok ? ' ' + ago(c.ok) : '') + '</span>') +
       '<p>Perfiles, Mi lista, «Seguir viendo», tus apps y la clave de TMDB se comparten entre todos los dispositivos conectados.</p>' +
-      '<div class="acts"><button class="btn acc" data-act="syncinvite">Agregar otro dispositivo</button><button class="btn" data-act="synccopy">Copiar enlace para el TV</button><button class="btn" data-act="syncnow">Sincronizar ahora</button><button class="btn ghost" data-act="syncoff">Desconectar</button></div>' +
+      '<div class="acts"><button class="btn acc" data-act="pairsend">' + ic('tv') + 'Conectar un TV</button><button class="btn" data-act="syncinvite">Invitar a la familia</button><button class="btn" data-act="synccopy">Copiar enlace</button><button class="btn" data-act="syncnow">Sincronizar ahora</button><button class="btn ghost" data-act="syncoff">Desconectar</button></div>' +
       '<p class="note" style="margin-top:10px">Envía el enlace de «Agregar otro dispositivo» solo a tu familia: con él se ven y editan sus perfiles y listas.</p></div>';
     var join = '<div class="joinbox"><h3>¿Alguien de tu familia ya la conectó?</h3><p class="note">Pídele que toque <b>Copiar enlace para el TV</b> (o <b>Agregar otro dispositivo</b>) en su Kinora y pega aquí ese enlace.' +
       (/KinoraTV\//.test(navigator.userAgent) ? ' En el TV, pégalo con el teclado de la app <b>Google TV</b> del celular.' : '') + '</p>' +
       '<form class="field" id="joinform"><input id="joinin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…/kinora/#unir=…"><button class="btn acc">Unirme</button></form></div>';
-    if (/KinoraTV\//.test(navigator.userAgent)) return '<div class="box"><h2>Sincroniza tus dispositivos</h2><span class="status">No conectado</span><p>Con la nube conectada, este TV tiene los mismos perfiles, listas, clave de TMDB y enlaces de partidos que el resto de la familia.</p>' + join + '</div>';
-    return '<div class="box"><h2>Sincroniza tus dispositivos</h2><span class="status">No conectado</span>' + join +
+    join = '<details class="setup"><summary>Otra forma: pegar un enlace</summary>' + join + '</details>';
+    if (/KinoraTV\//.test(navigator.userAgent)) return '<div class="box"><h2>Sincroniza tus dispositivos</h2><span class="status">No conectado</span>' + pairHTML(true) + join + '</div>';
+    return '<div class="box"><h2>Sincroniza tus dispositivos</h2><span class="status">No conectado</span><p>¿Ya usas Kinora en otro dispositivo conectado?</p>' + pairHTML(false) + join +
       '<p>Empieza una película en el celular y termínala en el TV, con los mismos perfiles y listas en toda la familia. También activa «Ver juntos» y la votación en familia.</p>' +
       '<details class="setup"><summary>Conectar (10 minutos, gratis)</summary><p>Usa una base de datos gratuita de Supabase que solo es tuya.</p><ol class="steps"><li>Crea una cuenta gratis en <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener" style="color:var(--acc2)">supabase.com</a> (puedes entrar con GitHub) y luego «New project». Elige la región São Paulo.</li>' +
       '<li>Abre <b>SQL Editor</b>, pega el código de abajo y toca <b>Run</b>.</li>' +
@@ -2510,7 +2512,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 33; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 34; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2521,6 +2523,7 @@
       : /KinoraTV\//.test(navigator.userAgent) // en el TV el botón va arriba: se llega con el control aunque la lista sea larga
         ? pips + '<h1>¿Qué apps tienes?</h1><p>Marca las tuyas con el botón central y luego sube a «Empezar a ver». Puedes cambiarlas cuando quieras en Perfil.</p><button class="btn acc onbtop" data-act="onbdone">Empezar a ver</button>' + appsGrid()
         : pips + '<h1>¿Qué apps tienes?</h1><p>Toca las tuyas. Así sabremos dónde abrir cada título. Puedes cambiarlo cuando quieras.</p>' + appsGrid() + '<button class="btn acc" data-act="onbdone">Empezar a ver</button>';
+    if (/KinoraTV\//.test(navigator.userAgent) && !S.sync && window.KinoraCloud && !SNAP) body = '<div class="onbpair"><b>¿Ya usas Kinora en tu celular?</b> Sáltate todo esto:' + pairHTML(true) + '</div>' + body;
     body += '<p class="note" style="margin-top:18px;text-align:center">Kinora · versión ' + BUILD + '</p>';
     openLayer('<div>' + (window.KinoraIntro ? window.KinoraIntro.logo('ki-onb') : '<img src="icons/icon.svg" width="44" height="44" alt="Kinora">') + body + '</div>', 'onb');
     var x = $layer.querySelector('.x'); if (x) x.remove();
@@ -2692,6 +2695,76 @@
       hiddenAt = 0;
     });
   })();
+  /* ---------- Conectar un dispositivo con un código (como «activar tu TV» de las grandes plataformas) ----------
+     El dispositivo nuevo muestra un código de 8 letras; el celular ya conectado lo escribe y le pasa la nube
+     por una conexión directa (WebRTC, PeerJS). El código caduca a los 10 minutos. */
+  var PAIR_AB = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', pair = { code: '', peer: null, at: 0, t: 0 }, peerP;
+  function loadPeer() { return peerP || (peerP = new Promise(function (ok, no) { if (window.Peer) return ok(); var sc = document.createElement('script'); sc.src = 'vendor/peerjs.min.js'; sc.onload = function () { ok(); }; sc.onerror = function () { peerP = null; no(new Error('peer')); }; document.head.appendChild(sc); })); }
+  function peerOpts() { return window.KINORA_PEER || { debug: 0 }; }
+  function pairId(code) { var h = 0x811c9dc5, h2 = 0x1b873593, i; for (i = 0; i < code.length; i++) { h = Math.imul(h ^ code.charCodeAt(i), 16777619) >>> 0; h2 = Math.imul(h2 ^ code.charCodeAt(i), 2246822519) >>> 0; } return 'kinora-pair-' + h.toString(36) + h2.toString(36) + code.length; }
+  function pairFmt(c) { return c.slice(0, 4) + ' ' + c.slice(4); }
+  function pairClean(v) { return String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').slice(0, 8); }
+  function pairStop() { clearTimeout(pair.t); if (pair.peer) { try { pair.peer.destroy(); } catch (e) {} } pair.peer = null; pair.code = ''; }
+  function pairPaint() { [].forEach.call(document.querySelectorAll('.paircode'), function (el) { el.textContent = pair.code ? pairFmt(pair.code) : '· · · ·'; }); }
+  function pairListen() { // en el dispositivo sin nube: genera el código y espera al celular
+    if (S.sync || SNAP) return pairStop();
+    if (pair.peer && Date.now() - pair.at < 9.5 * 6e4) return pairPaint();
+    pairStop();
+    var c = ''; for (var i = 0; i < 8; i++) c += PAIR_AB[Math.floor(Math.random() * PAIR_AB.length)];
+    pair.code = c; pair.at = Date.now(); pairPaint();
+    loadPeer().then(function () {
+      if (pair.code !== c) return;
+      var pr = pair.peer = new Peer(pairId(c), peerOpts());
+      pr.on('connection', function (cn) {
+        cn.on('data', function (d) {
+          if (!d || d.code !== c || !d.u || !d.k || !d.f || !window.KinoraCloud || !KinoraCloud.validUrl(d.u)) { try { cn.send({ ok: false }); } catch (e) {} return; }
+          try { cn.send({ ok: true, n: voteName() + ' · ' + devLabel() }); } catch (e) {}
+          setTimeout(function () { pairStop(); }, 1500);
+          S.sync = { u: d.u, k: d.k, f: d.f }; S.ts = {}; S.gone = {}; S.joinFresh = true; lastParts = parts(); S.onb = 1; persist();
+          if (!$layer.hidden) closeLayer();
+          toast('Conectando con ' + (d.n || 'tu familia') + '…');
+          syncNow().then(function () { toast(S.sync && !S.sync.err ? '¡Listo! Ya tienes tus perfiles y tus apps' : 'No se pudo conectar. Revisa tu internet.'); homeJoin(); route(); });
+        });
+      });
+      pr.on('error', function (e) { if (pair.peer === pr && e && /unavailable-id/.test(e.type || '')) { pair.at = 0; pairListen(); } });
+      pr.on('disconnected', function () { if (pair.peer === pr) try { pr.reconnect(); } catch (e) {} });
+    }, function () {});
+    pair.t = setTimeout(function () { pair.at = 0; if (document.querySelector('.paircode')) pairListen(); else pairStop(); }, 10 * 6e4);
+  }
+  function pairHTML(tv) {
+    setTimeout(pairListen, 0);
+    return '<div class="pairbox"><p class="pk">' + (tv ? 'Conecta este TV' : 'Conecta este dispositivo') + '</p>' +
+      '<p>En tu celular o PC con Kinora, ve a <b>Perfil → Conectar un TV</b> y escribe:</p><div class="paircode" aria-live="polite">' + (pair.code ? pairFmt(pair.code) : '· · · ·') + '</div>' +
+      '<p class="note">Recibe tus perfiles, tus apps y la clave de TMDB. El código cambia cada 10 minutos.</p></div>';
+  }
+  function pairSendUI() { // en el celular ya conectado
+    openLayer('<div class="welcome pairsend"><p class="wb-k">Conectar un TV</p><h2>Escribe el código que ves en el TV</h2>' +
+      '<p class="note">En el TV, abre Kinora: el código aparece en la bienvenida o en Perfil.</p>' +
+      '<form id="pairform" class="field"><input id="pairin" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" maxlength="9" placeholder="XXXX XXXX" aria-label="Código del TV"><button class="btn acc">Conectar</button></form><p class="pmsg note" aria-live="polite"></p></div>', 'sheet wbsheet');
+    var inp = document.getElementById('pairin');
+    inp.addEventListener('input', function () { var v = pairClean(inp.value); inp.value = v.length > 4 ? pairFmt(v) : v; if (v.length === 8) pairSend(v); });
+    setTimeout(function () { inp.focus(); }, 80);
+  }
+  function pairSend(code) {
+    var msg = $layer.querySelector('.pmsg'), cfg = S.sync; if (!cfg) return;
+    function say(t, ok) { if (msg) { msg.textContent = t; msg.className = 'pmsg note' + (ok ? ' ok' : ok === false ? ' err' : ''); } }
+    say('Buscando el TV…');
+    loadPeer().then(function () {
+      var pr = new Peer(peerOpts()), done = false;
+      var stop = setTimeout(function () { if (!done) { done = true; say('No encontramos un TV con ese código. Revisa que el TV tenga Kinora abierta y el código no haya cambiado.', false); try { pr.destroy(); } catch (e) {} } }, 15000);
+      pr.on('open', function () {
+        var cn = pr.connect(pairId(code), { reliable: true });
+        cn.on('open', function () { cn.send({ code: code, u: cfg.u, k: cfg.k, f: cfg.f, n: voteName() }); });
+        cn.on('data', function (d) {
+          if (done) return; done = true; clearTimeout(stop);
+          if (d && d.ok) { say('¡Listo! ' + (d.n ? d.n.replace(/ · .*/, '') === voteName() ? 'Tu TV' : d.n : 'El TV') + ' ya está conectado.', true); setTimeout(function () { if (!$layer.hidden && $layer.querySelector('.pairsend')) closeLayer(); }, 2200); }
+          else say('Ese código no coincide. Escríbelo otra vez.', false);
+          setTimeout(function () { try { pr.destroy(); } catch (e) {} }, 1000);
+        });
+      });
+      pr.on('error', function (e) { if (done) return; if (e && e.type === 'peer-unavailable') { done = true; clearTimeout(stop); say('No encontramos un TV con ese código. Revisa que el TV tenga Kinora abierta y el código no haya cambiado.', false); try { pr.destroy(); } catch (x) {} } });
+    }, function () { say('No se pudo cargar. Revisa tu internet.', false); });
+  }
   /* ---------- El celular como control: «Enviar al TV» por el canal de la familia (nube) ---------- */
   var home = { ch: null, key: '', tvs: [] };
   function devLabel() { return tvLike() ? 'TV' : ('ontouchstart' in window && innerWidth < 900) ? 'Celular' : 'PC'; }
@@ -2891,6 +2964,8 @@
       case 'wbclose': var wc = document.querySelector('.wbcard'); if (wc) wc.remove(); break;
       case 'protest': protectorOn(false); break;
       case 'protoggle': S.protector = S.protector === false; save(); route(); break;
+      case 'pairsend': pairSendUI(); break;
+      case 'pairhide': S.pairHide = true; save(); pairStop(); route(); break;
       case 'sendtv':
         if (el.getAttribute('data-match')) sendToTV({ k: 'match', id: el.getAttribute('data-match') });
         else if (el.getAttribute('data-i')) sendToTV({ k: 'live', i: +el.getAttribute('data-i') });
@@ -2934,6 +3009,8 @@
       var nm = document.getElementById('onbname').value.trim();
       if (nm) S.profiles[0].name = nm;
       S.onbStep = 2; save(); onbStep = 2; onboarding();
+    } else if (f.id === 'pairform') {
+      var pv = pairClean(document.getElementById('pairin').value); if (pv.length === 8) pairSend(pv); else toast('El código tiene 8 letras y números');
     } else if (f.id === 'joinform') {
       var jv = document.getElementById('joinin').value.trim().replace(/\s+/g, ''), jm = /#?unir=([A-Za-z0-9_-]+)/.exec(jv);
       if (!jm) { toast('Pega el enlace completo de invitación (contiene «#unir=»)'); return; }

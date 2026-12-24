@@ -1097,3 +1097,14 @@ body.protector-on{overflow:hidden}
 @keyframes femo{to{transform:translateY(-260px);opacity:0}}
 @media(max-width:899px){.cta .sendtv,.cta .wtg{width:52px;min-width:52px;padding:0;justify-content:center}.cta .sendtv span,.cta .wtg span{display:none}.cta .sendtv svg,.cta .wtg svg{margin:0}}
 .ktv .cta .wtg{display:none}
+/* ---------- Conectar con un código ---------- */
+.pairbox{margin:14px 0;padding:18px 20px;border-radius:18px;background:linear-gradient(135deg,rgba(var(--amb),.55),#ffffff0d);border:1px solid #ffffff1f}
+.pairbox .pk{margin:0 0 4px;font:800 12px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.pairbox p{margin:0 0 10px}
+.paircode{font:800 clamp(36px,6vw,64px)/1.1 Sora,ui-monospace,monospace;letter-spacing:.14em;margin:6px 0 10px;white-space:nowrap}
+.onbpair{margin:0 0 22px;padding-bottom:16px;border-bottom:1px solid #ffffff1a;text-align:left}
+.pairsend .field input{font:800 26px Sora,monospace;letter-spacing:.12em;text-transform:uppercase}
+.pmsg.ok{color:#5ee08a;font-weight:700}.pmsg.err{color:#ff8a8a}
+.box .btn svg{width:18px;height:18px}
+.pairrow{padding:0 var(--gut)}.pairrow .pairbox{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:24px}
+.pairrow .pairbox>*{grid-column:1}.pairrow .paircode{grid-column:2;grid-row:1/4;margin:0}.pairrow .btn.sm{grid-column:1;justify-self:start;margin-top:4px}
