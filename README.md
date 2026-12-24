@@ -58,7 +58,7 @@ En `media/<película>/` solo hay pósters, miniaturas y subtítulos (unos KB): l
 | iPhone | Safari → Compartir → «Agregar a inicio». |
 | Android | Chrome → menú ⋮ → «Instalar app». |
 | Samsung / LG | Abre el navegador del TV (Internet / Web Browser), entra al enlace y guárdalo en favoritos o en el inicio. |
-| Android TV / Chromecast | Abre el enlace en un navegador para TV (por ejemplo TV Bro) o envía la pestaña desde Chrome en el PC con «Transmitir». |
+| Android TV / Chromecast | Instala la app de Kinora (ver «App para Android TV» más abajo). |
 
 ## Límites que conviene saber
 
@@ -74,9 +74,9 @@ Perfiles, Mi lista, «Seguir viendo», apps y clave de TMDB se comparten entre t
 1. Crea una cuenta en [supabase.com](https://supabase.com) y un proyecto nuevo (región São Paulo).
 2. En **SQL Editor** pega y corre [`supabase/setup.sql`](supabase/setup.sql) (también está en Kinora → Perfil).
 3. En **Project Settings → API** copia la *Project URL* y la clave *anon* o *publishable* y pégalas en Kinora → Perfil → «Sincroniza tus dispositivos».
-4. Toca **Agregar otro dispositivo** y abre ese enlace en cada celular o TV de la familia.
+4. Para conectar otro dispositivo de la casa: ábrelo, toma el código de 8 letras que muestra y escríbelo en Kinora → Perfil → **Conectar un TV** de un dispositivo ya conectado (conexión directa con PeerJS; el código cambia cada 10 minutos). Para otra casa: **Invitar a otra casa** comparte un enlace.
 
-Cómo funciona: los datos de la familia viven en una sola fila, cuyo id es un código aleatorio de 32 caracteres que solo viaja en el enlace de invitación. La tabla no se puede leer directamente (RLS sin políticas); solo dos funciones (`kinora_get`, `kinora_put`) con ese código. «Ver juntos» usa Supabase Realtime (Broadcast y Presence) sin guardar nada. La clave *anon/publishable* es pública por diseño. Los proyectos gratuitos se pausan tras 7 días sin uso; se reactivan desde el panel de Supabase.
+Cómo funciona: los datos de la familia viven en una sola fila, cuyo id es un código aleatorio de 32 caracteres que solo viaja al conectar un dispositivo (código o enlace de invitación). La tabla no se puede leer directamente (RLS sin políticas); solo dos funciones (`kinora_get`, `kinora_put`) con ese código. «Ver juntos» usa Supabase Realtime (Broadcast y Presence) sin guardar nada. La clave *anon/publishable* es pública por diseño. Los proyectos gratuitos se pausan tras 7 días sin uso; se reactivan desde el panel de Supabase.
 
 ## Guía de TV
 
@@ -94,7 +94,7 @@ Por ahora la pestaña **Fútbol** muestra solo la **Premier League** (las demás
 - **Goleadores y asistidores** de la liga.
 - **Página de cada equipo** (desde la tabla, los goleadores o la ficha): próximo partido con cuenta regresiva, racha, últimos resultados, próximos partidos y sus goleadores.
 - **Avisos de gol** mientras Kinora está abierta: de tus equipos, de toda la liga o apagados.
-- **Enlace de Disney+**: el botón busca el partido en Disney+ con los dos equipos; si alguien de la familia pega el enlace exacto del partido (Disney+ → Compartir → Copiar enlace), el botón abre ese partido y el enlace se sincroniza con la nube. Disney no publica esos enlaces, por eso no se pueden obtener solos.
+- **Enlace de Disney+**: el botón abre la Premier League en Disney+; si alguien de la familia pega el enlace exacto del partido (Disney+ → Compartir → Copiar enlace), el botón abre ese partido y el enlace se sincroniza con la nube. Disney no publica esos enlaces, por eso no se pueden obtener solos.
 - **Mis equipos** con la estrella y sus partidos al calendario.
 
 Datos: API pública de ESPN en español (`espn.js` los compacta). Si el navegador no logra leerla, la app usa `futbol.json`, que GitHub Actions publica cada hora en la rama `epg` (`tools/futbol.mjs`), con la tabla y las fichas de los partidos recientes.
@@ -119,24 +119,18 @@ Para volver al de Google: Ajustes → Sistema → Modo ambiente, y elegir de nue
 
 Compilar: `android/build.sh` (ver el encabezado del script). La clave de firma no está en el repositorio: una versión firmada con otra clave obliga a desinstalar la anterior antes de instalarla.
 
-## Siguientes pasos posibles
-
-1. App nativa para Android TV / Google TV y Samsung (Tizen) / LG (webOS) para la tienda de cada TV.
-2. Botón «Enviar al TV» (Google Cast) desde el celular.
-3. Perfil infantil con contenido solo para todo público.
-
 ---
 Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB. Datos de disponibilidad: JustWatch.
 
-### Cine libre dentro de Kinora (versión instalable)
+### Cine libre dentro de Kinora
 
 **Cine clásico del Internet Archive:** Explorar → Clásicos (y la fila «Más cine clásico» del inicio, la búsqueda y «Más clásicos» en cada ficha) carga en vivo miles de películas de la colección *Feature Films* del Internet Archive, solo con licencia de dominio público o Creative Commons y filtrando contenido para adultos. La sinopsis llega en el idioma original (casi siempre inglés). Las que alguien empieza a ver se recuerdan en su perfil para «Seguir viendo» y se sincronizan.
 
 
-Además de las películas propias, la versión instalable reproduce dentro de la app:
+Además de las películas propias, Kinora reproduce dentro de la app:
 
 - **Clásicos de dominio público** (25 películas) del Internet Archive (archive.org, colección Feature Films), con el reproductor Kinora.
 - **Cortos de Blender Studio** (11) con el video oficial de su canal de YouTube, dentro de Kinora y guardando por dónde vas.
 - **Tráileres** (con clave TMDB) y **canales en vivo** oficiales.
 
-Ningún video se guarda en este repositorio: las 5 películas propias de Blender también se reproducen desde el Internet Archive, así que el sitio pesa unos 2 MB. `tools/encode-films.sh` queda solo por si algún día quieres alojar tus propios videos.
+Ningún video se guarda en este repositorio: las 5 películas propias de Blender también se reproducen desde el Internet Archive, así que el sitio pesa unos 2 MB.
