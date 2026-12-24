@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kinora · Ronda 3: Ambiente en toda la app y Kinora Compañero</title>
+<link rel="icon" href="../icons/icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b080d;--ink:#f7f1f8;--mute:#b3a6b7;--dim:#7d7083;--acc:#ff5a5f;--line:#2a2230}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+header{padding:48px 22px 24px;max-width:1180px;margin:0 auto}
+header img{width:44px;height:44px}
+h1{font:800 clamp(30px,5vw,54px)/1.05 Sora,sans-serif;margin:14px 0 12px;letter-spacing:-.02em}
+h1 em{font-style:normal;background:linear-gradient(90deg,#ff5a5f,#a24bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:#ddd0df;max-width:70ch;font-size:17px}
+section.dir{max-width:1180px;margin:0 auto;padding:42px 22px;border-top:1px solid var(--line)}
+.tag{display:inline-block;font:800 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);margin-bottom:6px}
+h2{font:800 clamp(24px,3.4vw,38px)/1.1 Sora,sans-serif;margin:0 0 10px}
+.pitch{color:#ddd0df;max-width:72ch;margin:0 0 22px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.cols div{background:#15101a;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.cols h3{margin:0 0 8px;font:700 15px Sora,sans-serif}
+.cols ul{margin:0;padding-left:18px;color:#ddd0df}
+.cols li{margin:4px 0}
+.beat h3{color:#7ee0a8}
+/* marco de TV: todo se mide en cqw para que la maqueta escale igual en el celular */
+.tv{container-type:inline-size;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;position:relative;background:#000;box-shadow:0 30px 80px #000c,0 0 0 1px #ffffff14}
+.tv *{box-sizing:border-box}
+.cap{color:var(--dim);font-size:13px;margin-top:8px}
+.nav{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:2.6cqw;padding:2cqw 3.5cqw;font:600 1.25cqw Inter;color:#ffffffb0;z-index:5}
+.nav b{font:800 1.9cqw Sora;color:#fff;margin-right:2cqw;display:flex;align-items:center}.nav b img{height:2.3cqw;width:auto;margin-right:-.25cqw}.nav b i{font-style:normal;background:linear-gradient(135deg,#ff6a5f,#9b4bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav span.on{color:#fff}
+.nav .av{margin-left:auto;width:2.4cqw;height:2.4cqw;border-radius:50%;background:#ff5a5f;display:grid;place-items:center;font:700 1.1cqw Sora;color:#fff}
+/* A · Ambiente */
+.A{background:#1d2418}
+.A .bg{position:absolute;inset:0;background:url(https://static.tvmaze.com/uploads/images/original_untouched/429/1072778.jpg) center/cover}
+.A .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#141a10f5 0%,#141a10c0 34%,#141a1000 64%),linear-gradient(0deg,#141a10 0%,#141a1000 46%)}
+.A .glow{position:absolute;inset:auto -10% -40% -10%;height:70%;background:radial-gradient(ellipse at 30% 0%,#6f8a3a55,#0000 60%)}
+.A .hi{position:absolute;left:3.5cqw;top:13cqw;width:42cqw}
+.A .greet{font:600 1.3cqw Inter;color:#cfe0a8;margin:0 0 1cqw}
+.A .ttl{font:800 4.6cqw/1 Sora;margin:0 0 1cqw;letter-spacing:-.02em}
+.A .meta{font:500 1.2cqw Inter;color:#e3e8d6;margin:0 0 1.2cqw}
+.A .meta em{font-style:normal;background:#ffffff1f;padding:.25cqw .7cqw;border-radius:.4cqw;margin-right:.6cqw}
+.A .why{font:500 1.2cqw/1.45 Inter;color:#d7dcc9;margin:0 0 1.6cqw}
+.A .btns{display:flex;gap:1cqw}.A .btns span{font:700 1.25cqw Inter;padding:1cqw 2cqw;border-radius:99cqw;background:#fff;color:#111}.A .btns span+span{background:#ffffff26;color:#fff}
+.A .row{position:absolute;left:3.5cqw;right:0;bottom:2.6cqw}
+.A .row h4{margin:0 0 1cqw;font:700 1.4cqw Sora}
+.A .cards{display:flex;gap:1.2cqw;align-items:flex-end}
+.A .c{width:10cqw;aspect-ratio:2/3;border-radius:.8cqw;background:#333 center/cover;flex:none;opacity:.8}
+.A .c.on{width:24cqw;aspect-ratio:16/9;opacity:1;box-shadow:0 0 0 .3cqw #fff,0 1.5cqw 3cqw #000c;position:relative;background-position:center}
+.A .c.on span{position:absolute;left:1cqw;bottom:.8cqw;right:1cqw;font:700 1.1cqw Inter;text-shadow:0 1px 6px #000}
+.A .c.on small{display:block;font:500 .95cqw Inter;color:#e6ffd0}
+.A .chip{position:absolute;right:3.5cqw;top:13cqw;width:22cqw;background:#ffffff14;backdrop-filter:blur(10px);border:1px solid #ffffff22;border-radius:1.2cqw;padding:1.4cqw;font:500 1.05cqw/1.4 Inter;color:#e8eedb}
+.A .chip b{display:block;font:700 1.25cqw Sora;color:#fff;margin-bottom:.4cqw}
+/* B · Ahora */
+.B{background:linear-gradient(180deg,#120b17,#0b080d)}
+.B .rib{position:absolute;left:0;right:0;top:6.8cqw;padding:0 3.5cqw}
+.B .rib h4{margin:0 0 1cqw;font:700 1.3cqw Sora;color:#fff;display:flex;gap:1cqw;align-items:center}
+.B .rib h4 i{font-style:normal;font:600 1cqw Inter;color:var(--mute)}
+.B .line{position:relative;display:flex;gap:1cqw}
+.B .line::before{content:"";position:absolute;left:0;right:0;top:-.6cqw;height:.18cqw;background:linear-gradient(90deg,#ff5a5f 0 17%,#ffffff22 17%)}
+.B .line::after{content:"";position:absolute;left:17%;top:-1.05cqw;width:1.1cqw;height:1.1cqw;border-radius:50%;background:#ff5a5f;box-shadow:0 0 0 .4cqw #ff5a5f44}
+.B .blk{flex:none;height:6.4cqw;border-radius:1cqw;padding:.9cqw 1.1cqw;background:#1c1522;border:1px solid #ffffff12;font:500 .95cqw/1.3 Inter;color:var(--mute);display:flex;flex-direction:column;justify-content:center}
+.B .blk b{font:700 1.15cqw Inter;color:#fff}
+.B .blk.now{background:linear-gradient(120deg,#ff5a5f33,#1c1522);border-color:#ff5a5f88}
+.B .blk.sel{box-shadow:0 0 0 .3cqw #fff}
+.B .blk em{font-style:normal;font-weight:800;color:#ff5a5f;font-size:.9cqw;letter-spacing:.06em}
+.B .stage{position:absolute;left:3.5cqw;right:3.5cqw;top:19.5cqw;height:21cqw;border-radius:1.6cqw;overflow:hidden;background:radial-gradient(ellipse at 20% 70%,#241f2a,#0000 60%),linear-gradient(120deg,#2d2140,#14101a)}
+.B .stage .p1,.B .stage .p2{position:absolute;bottom:0;height:100%}
+.B .stage .p1{left:2cqw}.B .stage .p2{right:2cqw}
+.B .stage .mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center}
+.B .stage .mid small{font:800 1cqw Inter;letter-spacing:.12em;color:#ffffffc0}
+.B .stage .mid b{display:block;font:800 4.4cqw/1 Sora;margin:.6cqw 0}
+.B .stage .mid span{font:600 1.15cqw Inter;color:#ffffffd0}
+.B .stage .mid .pill{display:inline-block;margin-top:1.2cqw;background:#fff;color:#111;font:700 1.15cqw Inter;padding:.9cqw 1.8cqw;border-radius:99cqw}
+.B .stage img.cr{position:absolute;top:50%;transform:translateY(-50%);width:6cqw}
+.B .tonight{position:absolute;left:3.5cqw;right:3.5cqw;bottom:2.2cqw}
+.B .tonight h4{margin:0 0 .9cqw;font:700 1.3cqw Sora}
+.B .tonight .ts{display:flex;gap:1.2cqw}
+.B .tonight .t{flex:1;height:7.5cqw;border-radius:1cqw;background:#222 center/cover;position:relative;overflow:hidden}
+.B .tonight .t::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000c,#0000 70%)}
+.B .tonight .t span{position:absolute;left:1cqw;top:50%;transform:translateY(-50%);z-index:1;font:700 1.15cqw Inter;width:55%}
+.B .tonight .t small{display:block;font:500 .9cqw Inter;color:#ddd}
+/* C · Mosaico editorial */
+.C{background:#0d0a10}
+.C .h{position:absolute;left:3.5cqw;top:6.6cqw;font:800 3cqw/1 Sora;letter-spacing:-.02em}
+.C .h span{display:block;font:600 1.15cqw Inter;color:var(--mute);letter-spacing:0;margin-top:.7cqw}
+.C .grid{position:absolute;left:3.5cqw;right:3.5cqw;top:13.8cqw;bottom:2.6cqw;display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:1.2cqw}
+.C .t{border-radius:1.2cqw;overflow:hidden;position:relative;background:#1b1520 center/cover}
+.C .t::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#000d 0%,#0000 60%)}
+.C .t .tx{position:absolute;left:1.3cqw;right:1.3cqw;bottom:1.1cqw;z-index:2}
+.C .t .tx small{font:800 .9cqw Inter;letter-spacing:.1em;text-transform:uppercase;color:#ffb3b5}
+.C .t .tx b{display:block;font:800 1.8cqw/1.1 Sora;margin:.3cqw 0}
+.C .t .tx span{font:500 1cqw Inter;color:#ddd}
+.C .big{grid-row:1/3}
+.C .big .tx b{font-size:3cqw}
+.C .match{background:linear-gradient(120deg,#5b1316,#14101a 50%,#0f3a72)}
+.C .match img{position:absolute;bottom:0;height:92%}
+.C .match img.l{left:-2%}.C .match img.r{right:-2%}
+.C .top{background:#16111b;display:flex;align-items:center;gap:1cqw;padding:1.3cqw}
+.C .top::after{display:none}
+.C .top .n{font:800 7cqw/.8 Sora;color:#16111b;-webkit-text-stroke:.12cqw #8a7d91}
+.C .top .p{width:7cqw;aspect-ratio:2/3;border-radius:.6cqw;background:center/cover;flex:none}
+.C .top .tx2 small{font:800 .9cqw Inter;letter-spacing:.1em;color:#ffb3b5;text-transform:uppercase}.C .top .tx2 b{display:block;font:700 1.35cqw Sora;margin-top:.3cqw}
+.C .ask{background:linear-gradient(135deg,#ff5a5f,#8e3bff);display:flex;flex-direction:column;justify-content:center;padding:1.6cqw}
+.C .ask::after{display:none}
+.C .ask b{font:800 2cqw/1.05 Sora}.C .ask span{font:500 1.05cqw Inter;margin-top:.6cqw;color:#fff}
+.C .live{background:#121014;display:flex;flex-direction:column;justify-content:center;padding:1.5cqw}
+.C .live::after{display:none}
+.C .live small{font:800 .9cqw Inter;letter-spacing:.1em;color:#ff5a5f}.C .live b{font:700 1.4cqw Sora;margin:.4cqw 0}.C .live span{font:500 1cqw Inter;color:var(--mute)}
+.C .live i{display:block;height:.35cqw;border-radius:9cqw;background:#ffffff22;margin-top:1cqw;overflow:hidden}.C .live i::before{content:"";display:block;width:62%;height:100%;background:#ff5a5f}
+/* lo que nos diferencia */
+.diff{max-width:1180px;margin:0 auto;padding:42px 22px 70px;border-top:1px solid var(--line)}
+.dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:18px}
+.dg div{background:#15101a;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.dg b{display:block;font:700 15px Sora,sans-serif;margin-bottom:4px}
+.dg span{color:#ddd0df;font-size:14.5px}
+.ask2{max-width:1180px;margin:0 auto 60px;padding:24px 22px;border-radius:18px;background:linear-gradient(135deg,#ff5a5f22,#8e3bff22);border:1px solid #ffffff18}
+
+.back{color:var(--mute);font-size:14px;text-decoration:none}
+.sub{font:700 18px Sora,sans-serif;margin:30px 0 10px}
+.pair{display:grid;grid-template-columns:2.1fr 1fr;gap:18px;align-items:start}
+@media(max-width:860px){.pair{grid-template-columns:1fr}}
+/* ficha Ambiente */
+.F{background:#1a0a0a}
+.F .bg{position:absolute;inset:0;background:url(https://static.tvmaze.com/uploads/images/original_untouched/218/547436.jpg) 70% center/cover}
+.F .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#1c0808f7 0%,#1c0808cc 38%,#1c080800 70%),linear-gradient(0deg,#1c0808 0%,#1c080800 50%)}
+.F .info{position:absolute;left:3.5cqw;top:10cqw;width:44cqw}
+.F .k{font:800 1cqw Inter;letter-spacing:.14em;color:#ff9a8a}
+.F .t{font:800 4.4cqw/1 Sora;margin:.8cqw 0 1cqw}
+.F .m{font:500 1.15cqw Inter;color:#f0dcd8;margin:0 0 1cqw}.F .m em{font-style:normal;background:#ffffff1c;padding:.2cqw .6cqw;border-radius:.4cqw;margin-right:.5cqw}
+.F .why{font:600 1.2cqw/1.4 Inter;color:#ffd2c8;margin:0 0 .8cqw}
+.F .syn{font:500 1.1cqw/1.5 Inter;color:#e8d6d2;margin:0 0 1.4cqw}
+.F .btns{display:flex;gap:1cqw}.F .btns span{font:700 1.2cqw Inter;padding:1cqw 1.9cqw;border-radius:99cqw;background:#fff;color:#111}.F .btns span+span{background:#ffffff24;color:#fff}
+.F .where{position:absolute;right:3.5cqw;top:10cqw;width:22cqw;display:flex;flex-direction:column;gap:.8cqw}
+.F .where b{font:700 1.2cqw Sora}
+.F .where span{display:flex;justify-content:space-between;align-items:center;background:#ffffff12;border:1px solid #ffffff1f;border-radius:1cqw;padding:.9cqw 1.1cqw;font:600 1.05cqw Inter}
+.F .where span em{font-style:normal;font:700 .9cqw Inter;color:#7ee0a8}
+.F .eps{position:absolute;left:3.5cqw;right:3.5cqw;bottom:2.4cqw}
+.F .eps h4{margin:0 0 .9cqw;font:700 1.3cqw Sora}
+.F .eps .r{display:flex;gap:1.2cqw}
+.F .eps .e{flex:1;height:8cqw;border-radius:1cqw;background:#2a1414 center/cover;position:relative;overflow:hidden}
+.F .eps .e::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#000d,#0000 70%)}
+.F .eps .e span{position:absolute;left:.9cqw;bottom:.7cqw;z-index:1;font:700 1cqw Inter}.F .eps .e small{display:block;font:500 .85cqw Inter;color:#ddd}
+.F .eps .e i{position:absolute;left:0;bottom:0;height:.35cqw;background:#ff5a5f;z-index:2}
+/* en vivo Ambiente */
+.L{background:radial-gradient(ellipse at 25% 40%,#6b0b14 0%,#1a0507 55%,#0b080d 100%)}
+.L .scr{position:absolute;left:3.5cqw;top:8cqw;width:56cqw;aspect-ratio:16/9;border-radius:1.4cqw;background:radial-gradient(circle at 50% 42%,#e2001a 0 5.5cqw,#0000 5.6cqw),radial-gradient(ellipse at 50% 45%,#3a0a10,#120608 70%);box-shadow:0 2cqw 5cqw #000c}
+.L .scr b.lg2{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font:800 3cqw Sora;z-index:1;color:#fff}
+.L .scr::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(0deg,#000c,#0000 40%)}
+.L .scr span{position:absolute;left:1.4cqw;bottom:1.2cqw;z-index:1;font:700 1.4cqw Sora}.L .scr span small{display:block;font:600 1cqw Inter;color:#ffb3b5}
+.L .scr i{position:absolute;left:1.4cqw;top:1.2cqw;z-index:1;font-style:normal;background:#ff2f44;font:800 .9cqw Inter;padding:.3cqw .7cqw;border-radius:.4cqw}
+.L .side{position:absolute;right:3.5cqw;top:8cqw;width:32cqw;display:flex;flex-direction:column;gap:.8cqw}
+.L .side h4{margin:0 0 .3cqw;font:700 1.3cqw Sora}
+.L .ch{display:flex;gap:1cqw;align-items:center;background:#ffffff0e;border:1px solid #ffffff14;border-radius:1cqw;padding:.8cqw}
+.L .ch.on{background:#ffffff1f;box-shadow:0 0 0 .25cqw #fff}
+.L .ch .lg{width:3.6cqw;height:3.6cqw;border-radius:.8cqw;display:grid;place-items:center;font:800 1cqw Sora;flex:none}
+.L .ch b{display:block;font:700 1.1cqw Inter}.L .ch small{font:500 .9cqw Inter;color:#d6c9cc}
+.L .ch .bar{height:.3cqw;border-radius:9cqw;background:#ffffff22;margin-top:.4cqw;overflow:hidden}.L .ch .bar::before{content:"";display:block;height:100%;width:var(--p);background:#ff5a5f}
+.L .nx{position:absolute;left:3.5cqw;bottom:2.4cqw;width:56cqw;font:500 1.1cqw Inter;color:#eadfe1}
+.L .nx b{color:#fff}
+/* teléfono */
+.ph{width:100%;max-width:300px;margin:0 auto;aspect-ratio:9/19.5;border-radius:38px;border:8px solid #1d1820;background:#0b080d;position:relative;overflow:hidden;container-type:inline-size;box-shadow:0 30px 70px #000c}
+.ph .hero{position:absolute;left:0;right:0;top:0;height:62%;background:radial-gradient(ellipse at 20% 80%,#1d2b4ccc,#0000 60%),radial-gradient(ellipse at 80% 80%,#5aa7e0cc,#0000 60%),linear-gradient(180deg,#38003c,#1a0b25)}
+.ph .hero img.p{position:absolute;bottom:0;height:62%}
+.ph .hero img.l{left:-8%}.ph .hero img.r{right:-8%}
+.ph .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0b080d 0%,#0000 40%)}
+.ph .st{position:absolute;left:0;right:0;top:3cqw;display:flex;justify-content:space-between;padding:0 7cqw;font:700 4cqw Inter;z-index:2}
+.ph .cnt{position:absolute;left:0;right:0;top:16cqw;text-align:center;z-index:2}
+.ph .cnt img{width:15cqw}
+.ph .cnt b{display:block;font:800 11cqw/1 Sora;margin:2cqw 0}
+.ph .cnt small{font:600 4cqw Inter;color:#ddd}
+.ph .row{position:absolute;left:6cqw;right:0;top:66%;z-index:2}
+.ph .row h5{margin:0 0 3cqw;font:700 5cqw Sora}
+.ph .row .c{display:inline-block;width:62cqw;aspect-ratio:16/9;border-radius:3cqw;margin-right:3cqw;background:linear-gradient(120deg,#670e36,#1a1220 50%,#ffcd00);position:relative;overflow:hidden;vertical-align:top}
+.ph .row .c img{position:absolute;bottom:0;height:95%}.ph .row .c img.l{left:2%}.ph .row .c img.r{right:2%}
+.ph .tabs{position:absolute;left:0;right:0;bottom:0;height:16cqw;background:#120d16ee;display:flex;justify-content:space-around;align-items:center;font:600 3.2cqw Inter;color:#aaa;z-index:3}
+.ph .tabs b{color:#fff}
+/* compañero */
+.desk{container-type:inline-size;width:100%;aspect-ratio:16/10;border-radius:12px;overflow:hidden;position:relative;background:url(https://static.tvmaze.com/uploads/images/original_untouched/423/1059627.jpg) center/cover;box-shadow:0 30px 80px #000c,0 0 0 1px #ffffff18}
+.desk::before{content:"netflix.com · Wednesday · T1 E3";position:absolute;left:0;right:0;top:0;height:3.4cqw;background:#202124;color:#bbb;font:500 1.3cqw Inter;display:flex;align-items:center;padding-left:2cqw}
+.desk .bar{position:absolute;left:0;right:0;bottom:0;height:4cqw;background:#000a;display:flex;align-items:center;padding:0 2cqw;gap:2cqw;font:600 1.2cqw Inter;color:#ddd}
+.desk .bar i{flex:1;height:.4cqw;border-radius:9cqw;background:#ffffff33;overflow:hidden}.desk .bar i::before{content:"";display:block;width:38%;height:100%;background:#e50914}
+.mini{position:absolute;right:2.2cqw;top:6cqw;width:27cqw;border-radius:1.4cqw;background:#120d16f2;border:1px solid #ffffff22;box-shadow:0 2cqw 5cqw #000c;overflow:hidden;font-family:Inter}
+.mini .hd{display:flex;align-items:center;gap:.8cqw;padding:1cqw 1.2cqw;background:#ffffff0c;font:700 1.15cqw Sora}.mini .hd img{width:1.8cqw}.mini .hd span{margin-left:auto;font:500 1cqw Inter;color:#aaa}
+.mini .sc{display:flex;align-items:center;justify-content:space-between;padding:1.4cqw 1.6cqw;background:linear-gradient(120deg,#2a2a2a,#1a1220 50%,#3d7fb8)}
+.mini .sc img{width:3.6cqw}.mini .sc b{font:800 3cqw Sora}.mini .sc small{display:block;text-align:center;font:800 1cqw Inter;color:#ff5a5f}
+.mini .ev{padding:1cqw 1.6cqw;font:500 1.05cqw/1.5 Inter;color:#ddd;border-bottom:1px solid #ffffff12}.mini .ev b{color:#fff}
+.mini .nx{padding:1cqw 1.6cqw;font:500 1.05cqw Inter;color:#ccc}.mini .nx b{display:block;color:#fff;font:700 1.15cqw Inter}
+.mini .bt{display:flex;gap:.8cqw;padding:0 1.6cqw 1.4cqw}.mini .bt span{flex:1;text-align:center;font:700 1.05cqw Inter;padding:.8cqw;border-radius:99cqw;background:#ffffff1a}.mini .bt span:first-child{background:#fff;color:#111}
+.phones{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:640px){.phones{grid-template-columns:1fr}}
+.lock{background:linear-gradient(180deg,#1d2b4c,#0b080d)}
+.lock .tm{position:absolute;left:0;right:0;top:12cqw;text-align:center;font:300 20cqw/1 Inter;color:#fff}
+.lock .dt{position:absolute;left:0;right:0;top:7cqw;text-align:center;font:600 4.2cqw Inter;color:#ddd}
+.nt{position:absolute;left:4cqw;right:4cqw;border-radius:5cqw;background:#ffffffd9;color:#111;padding:3.4cqw 4cqw;font:500 3.6cqw/1.35 Inter;display:flex;gap:3cqw;align-items:flex-start}
+.nt img{width:9cqw;height:9cqw;border-radius:2.2cqw;flex:none}
+.nt b{display:block;font:700 3.6cqw Inter}.nt small{margin-left:auto;font:500 3cqw Inter;color:#666;white-space:nowrap}
+.wg{position:absolute;left:4cqw;right:4cqw;border-radius:6cqw;background:#1a1420ee;border:1px solid #ffffff1a;padding:4cqw;color:#fff}
+.wg .t{font:700 3.4cqw Inter;color:#ff8f93;letter-spacing:.06em}
+.wg b{display:block;font:800 6cqw/1.1 Sora;margin:1.6cqw 0}
+.wg span{font:500 3.6cqw Inter;color:#ccc}
+.wg i{display:block;height:1.4cqw;border-radius:9cqw;background:#ffffff22;margin:3cqw 0 2cqw;overflow:hidden}.wg i::before{content:"";display:block;width:58%;height:100%;background:#ff5a5f}
+.andr{background:url(https://static.tvmaze.com/uploads/images/original_untouched/70/175852.jpg) center/cover}
+.andr::after{content:"";position:absolute;inset:0;background:#0007}
+.andr>*{z-index:1}
+.ongo{position:absolute;left:4cqw;right:4cqw;top:10cqw;border-radius:5cqw;background:#25202cf2;color:#fff;padding:3.6cqw 4cqw;font:500 3.5cqw Inter;z-index:2}
+.ongo .h{display:flex;gap:2cqw;align-items:center;font:600 3.2cqw Inter;color:#bbb}.ongo .h img{width:5cqw}
+.ongo .s{display:flex;justify-content:space-between;align-items:center;margin:2.4cqw 0 1.6cqw}.ongo .s img{width:9cqw}.ongo .s b{font:800 8cqw Sora}
+.ongo .bt{display:flex;gap:2cqw;margin-top:2.4cqw}.ongo .bt span{flex:1;text-align:center;padding:2cqw;border-radius:99cqw;background:#ffffff1f;font:700 3.3cqw Inter}
+/* opciones y fichas de ideas */
+.opts{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:14px}
+.opts th,.opts td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.opts thead th{color:var(--mute);font:700 13px Inter}
+.ok{color:#4fdc9a;font-weight:700}.mid{color:#ffcf4a;font-weight:700}.no{color:#ff8f93;font-weight:700}
+.idc{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;margin-top:18px}
+.idd{background:#15101a;border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.idd h3{margin:0 0 4px;font:700 17px Sora,sans-serif}
+.idd .ef{display:inline-block;font:700 11.5px Inter;padding:3px 8px;border-radius:99px;margin-right:6px;background:#ffffff14;color:#ddd}
+.idd .ef.need{background:#ffcf4a22;color:#ffcf4a}.idd .ef.free{background:#4fdc9a22;color:#4fdc9a}
+.idd ol{margin:10px 0;padding-left:18px;color:#ddd0df;font-size:14.5px}.idd ol li{margin:3px 0}
+.idd p{margin:6px 0;font-size:14px;color:#cbbfcf}
+.idd p b{color:#fff}
+.phase{background:#15101a;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}
+.phase h3{margin:0 0 6px;font:700 17px Sora,sans-serif}.phase h3 span{font:600 13px Inter;color:var(--mute);margin-left:8px}
+.phase ul{margin:6px 0 0;padding-left:18px;color:#ddd0df}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="ronda-2.html">← Ronda 2</a><br><br>
+  <img src="../icons/mark.svg" alt="">
+  <h1>Ronda 3: <em>Ambiente</em> en toda Kinora, y Kinora que te acompaña.</h1>
+  <p class="lead">Elegiste la dirección A. Aquí está cómo se vería en cada pantalla, tu idea de que Kinora siga contigo cuando te lleva a otra app, y las ocho ideas desarrolladas: cómo funcionan, qué necesitan, sus límites honestos y un orden para construirlas. Nada de esto está aplicado todavía.</p>
+</header>
+
+<section class="dir">
+  <span class="tag">1 · Diseño Ambiente</span>
+  <h2>Cada pantalla toma el color de lo que eliges</h2>
+  <p class="pitch">Regla única para toda la app: <b>el arte llena el fondo y la interfaz toma su color</b>. Al moverte con el control, el color cambia suavemente al del nuevo título, partido o canal. Cada cosa trae una razón para verla hoy y la acción principal siempre está en el mismo lugar.</p>
+
+  <p class="sub">Inicio (TV)</p>
+  <div class="tv A"><div class="bg"></div><div class="glow"></div>
+    <div class="nav"><b><img src="../icons/mark.svg" alt="" style="height:2.3cqw;margin-right:-.25cqw">INORA</b><span class="on">Inicio</span><span>Explorar</span><span>En vivo</span><span>Fútbol</span><span>Mi lista</span><span class="av">O</span></div>
+    <div class="hi"><p class="greet">Buenas noches, Oscar</p><p class="ttl">The Last of Us</p><p class="meta"><em>HBO Max</em><em>T2 · E5</em> Nuevo capítulo hoy · 58 min</p><p class="why">Porque viste «House of the Dragon». Joel y Ellie llegan a Jackson.</p><div class="btns"><span>▶ Ver en HBO Max</span><span>+ Mi lista</span></div></div>
+    <div class="chip"><b>Esta noche en casa</b>Newcastle vs Man City a las 3:00 p. m. en Disney+ · y a las 9:00 p. m. sale Ted Lasso.</div>
+    <div class="row"><h4>Seguir viendo</h4><div class="cards">
+      <div class="c on" style="background-image:url(https://static.tvmaze.com/uploads/images/original_untouched/218/547436.jpg)"><span>House of the Dragon<small>Te quedan 23 min · HBO Max</small></span></div>
+      <div class="c" style="background-image:url(https://static.tvmaze.com/uploads/images/medium_portrait/657/1643958.jpg)"></div><div class="c" style="background-image:url(https://static.tvmaze.com/uploads/images/medium_portrait/595/1489169.jpg)"></div><div class="c" style="background-image:url(https://static.tvmaze.com/uploads/images/medium_portrait/581/1452707.jpg)"></div><div class="c" style="background-image:url(https://static.tvmaze.com/uploads/images/medium_portrait/563/1409008.jpg)"></div></div></div>
+  </div>
+
+  <p class="sub">Ficha de una serie (TV)</p>
+  <div class="tv F"><div class="bg"></div>
+    <div class="nav"><b><img src="../icons/mark.svg" alt="" style="height:2.3cqw;margin-right:-.25cqw">INORA</b><span>Inicio</span><span>Explorar</span><span>En vivo</span><span>Fútbol</span><span>Mi lista</span><span class="av">O</span></div>
+    <div class="info"><span class="k">SERIE · HBO MAX</span><p class="t">House of the Dragon</p><p class="m"><em>★ 8,3</em><em>T2</em>Drama · Fantasía · 2024</p><p class="why">Vas en el capítulo 6 · te quedan 23 minutos</p><p class="syn">La guerra entre los Verdes y los Negros por el Trono de Hierro llega a su punto más oscuro.</p><div class="btns"><span>▶ Continuar en HBO Max</span><span>🔔 Seguir</span><span>Tráiler</span></div></div>
+    <div class="where"><b>Dónde verla en Colombia</b><span>HBO Max <em>LA TIENES</em></span><span>Comprar en Apple TV <em style="color:#ccc">desde $9.900</em></span></div>
+    <div class="eps"><h4>Temporada 2</h4><div class="r">
+      <div class="e" style="background-image:url(https://static.tvmaze.com/uploads/images/original_untouched/218/547436.jpg)"><span>E5 · Regente<small>Visto</small></span><i style="width:100%"></i></div>
+      <div class="e" style="background-image:url(https://static.tvmaze.com/uploads/images/original_untouched/218/547436.jpg);background-position:30% center"><span>E6 · Pequeñas guerras<small>Te quedan 23 min</small></span><i style="width:62%"></i></div>
+      <div class="e" style="background-image:url(https://static.tvmaze.com/uploads/images/original_untouched/218/547436.jpg);background-position:80% center"><span>E7 · El Regreso<small>58 min</small></span></div>
+      <div class="e" style="background-image:url(https://static.tvmaze.com/uploads/images/original_untouched/218/547436.jpg);background-position:10% center"><span>E8 · La reina que nunca fue<small>Final de temporada</small></span></div></div></div>
+  </div>
+  <p class="cap">El fondo rojo oscuro sale del arte de la serie. «Vas en el capítulo 6» solo es posible si lo marcas en Kinora: las apps no comparten tu historial.</p>
+
+  <p class="sub">En vivo (TV) y Fútbol (celular)</p>
+  <div class="pair">
+    <div class="tv L">
+      <div class="nav"><b><img src="../icons/mark.svg" alt="" style="height:2.3cqw;margin-right:-.25cqw">INORA</b><span>Inicio</span><span>Explorar</span><span class="on">En vivo</span><span>Fútbol</span><span>Mi lista</span><span class="av">O</span></div>
+      <div class="scr"><b class="lg2">RCN</b><i>EN VIVO</i><span>Canal RCN<small>Ahora: La rosa de Guadalupe · termina en 22 min</small></span></div>
+      <div class="side"><h4>Lo que dan ahora</h4>
+        <div class="ch on"><span class="lg" style="background:#e2001a">RCN</span><span style="flex:1"><b>Canal RCN</b><small>La rosa de Guadalupe</small><div class="bar" style="--p:62%"></div></span></div>
+        <div class="ch"><span class="lg" style="background:#0a58d0">C</span><span style="flex:1"><b>Noticias Caracol</b><small>Emisión de la tarde</small><div class="bar" style="--p:30%"></div></span></div>
+        <div class="ch"><span class="lg" style="background:#e5007d">SC</span><span style="flex:1"><b>Señal Colombia</b><small>Locos Lab</small><div class="bar" style="--p:80%"></div></span></div>
+        <div class="ch"><span class="lg" style="background:#222">1</span><span style="flex:1"><b>Canal 1</b><small>Cuando los ángeles caen</small><div class="bar" style="--p:45%"></div></span></div></div>
+      <div class="nx">Luego en Canal RCN: <b>Noticias RCN</b> a las 7:00 p. m. · el fondo toma el rojo del canal elegido</div>
+    </div>
+    <div class="ph"><div class="hero"><img class="p l" src="https://r2.thesportsdb.com/images/media/player/cutout/2p4qk91789128413.png/medium" alt=""><img class="p r" src="https://r2.thesportsdb.com/images/media/player/cutout/e8cart1789115621.png/medium" alt=""></div>
+      <div class="st"><span>9:41</span><span>●●● 🔋</span></div>
+      <div class="cnt"><img src="https://a.espncdn.com/i/leaguelogos/soccer/500-dark/23.png" alt=""><b>3:00 p. m.</b><small>Newcastle vs Man City · faltan 2 h</small></div>
+      <div class="row"><h5>En vivo y próximos</h5><span class="c"><img class="l" src="https://r2.thesportsdb.com/images/media/player/cutout/x5czue1788551058.png/medium" alt=""><img class="r" src="https://r2.thesportsdb.com/images/media/player/cutout/irkeiw1788606984.png/medium" alt=""></span><span class="c"></span></div>
+      <div class="tabs"><span>Inicio</span><span>Explorar</span><span>En vivo</span><b>Fútbol</b><span>Mi lista</span></div></div>
+  </div>
+</section>
+
+<section class="dir">
+  <span class="tag">2 · Tu idea</span>
+  <h2>Kinora Compañero: sigue contigo cuando te lleva a otra app</h2>
+  <p class="pitch">Cuando tocas «Ver en Netflix», «Ver en Disney+» o un canal, Kinora te lleva a esa app, pero <b>se queda contigo en otro lugar</b>: una ventanita flotante en el PC, una notificación en vivo en el celular o un widget en la pantalla de inicio. Ahí ves lo que pusiste, el marcador del partido minuto a minuto, cuánto falta, lo que sigue y un botón para volver a Kinora.</p>
+  <p class="sub">En el PC: Kinora Mini, una ventana que flota encima de todo</p>
+  <div class="desk"><div class="bar">▶ 18:24 / 49:10<i></i></div>
+    <div class="mini"><div class="hd"><img src="../icons/mark.svg" alt="">Kinora Mini<span>siempre encima</span></div>
+      <div class="sc"><img src="https://a.espncdn.com/i/teamlogos/soccer/500/361.png" alt=""><div><b>1 – 2</b><small>EN VIVO · 67'</small></div><img src="https://a.espncdn.com/i/teamlogos/soccer/500/382.png" alt=""></div>
+      <div class="ev">⚽ <b>Haaland</b> 64' · asistencia de Foden</div>
+      <div class="nx">Estás viendo<b>Wednesday · T1 E3 · Netflix</b>Termina ≈ 10:40 p. m. · luego: Ted Lasso T4 E2</div>
+      <div class="bt"><span>Volver a Kinora</span><span>Siguiente</span></div></div></div>
+  <p class="cap">Netflix en una pestaña y Kinora Mini flotando encima, en Chrome o Edge para Windows y Mac. Es gratis y no hay que instalar nada.</p>
+
+  <p class="sub">En el celular</p>
+  <div class="phones">
+    <div class="ph andr"><div class="st"><span>9:41</span><span>Android</span></div>
+      <div class="ongo"><div class="h"><img src="../icons/mark.svg" alt="">Kinora · en vivo</div><div class="s"><img src="https://a.espncdn.com/i/teamlogos/soccer/500/361.png" alt=""><b>1 – 2</b><img src="https://a.espncdn.com/i/teamlogos/soccer/500/382.png" alt=""></div>67' · ⚽ Haaland (64')<div class="bt"><span>Abrir Disney+</span><span>Ficha</span></div></div>
+      <div class="wg" style="bottom:22cqw"><div class="t">AHORA VIENDO</div><b>Stranger Things</b><span>T5 E2 · Netflix · termina ≈ 10:40</span><i></i><span>Luego: Wednesday a las 9:00 p. m.</span></div>
+      <div class="tabs" style="background:#0009"><span>Notificación en vivo fija + widget de inicio</span></div></div>
+    <div class="ph lock"><div class="dt">sábado, 26 de diciembre</div><div class="tm">9:41</div>
+      <div class="nt" style="top:56cqw"><img src="../icons/icon-192.png" alt=""><div><b>⚽ ¡Gol de Haaland!</b>Newcastle 1 – 2 Man City · 64'</div><small>ahora</small></div>
+      <div class="nt" style="top:84cqw"><img src="../icons/icon-192.png" alt=""><div><b>Sale en 10 minutos</b>The Last of Us T2 E5 · HBO Max</div><small>8:50 p. m.</small></div>
+      <div class="wg" style="bottom:8cqw"><div class="t">KINORA · HOY</div><b>Ted Lasso 9:00 p. m.</b><span>Apple TV+ · y mañana Wednesday</span></div>
+      <div class="tabs" style="background:#0000"></div></div>
+  </div>
+  <p class="cap">Izquierda: Android, con notificación en vivo y widget. Derecha: iPhone, con avisos en la pantalla de bloqueo y widget.</p>
+
+  <p class="sub">Qué se puede en cada dispositivo (y cuánto cuesta)</p>
+  <div class="tblwrap" style="overflow-x:auto"><table class="opts"><thead><tr><th>Dispositivo</th><th>Cómo sería</th><th>Qué necesita</th><th>Costo</th></tr></thead><tbody>
+    <tr><td><b>PC</b> (Windows o Mac)</td><td>Kinora Mini: ventana flotante siempre encima, con marcador, lo que ves y lo que sigue.</td><td class="ok">Nada: funciona desde el navegador Chrome o Edge</td><td class="ok">Gratis</td></tr>
+    <tr><td><b>Android</b></td><td>Notificación en vivo fija (marcador al minuto, botones) y widget en la pantalla de inicio.</td><td class="mid">Una app de Kinora para Android, que se instala desde un archivo como la del TV</td><td class="ok">Gratis</td></tr>
+    <tr><td><b>iPhone</b>: avisos</td><td>Notificaciones en la pantalla de bloqueo: goles, «sale en 10 minutos», resultado de la votación.</td><td class="mid">Kinora agregada a la pantalla de inicio (iOS 16.4 o más) y la nube conectada, que es la que envía los avisos</td><td class="ok">Gratis</td></tr>
+    <tr><td><b>iPhone</b>: widget</td><td>Widget de «Kinora hoy» en la pantalla de inicio o de bloqueo, hecho con la app de Claude.</td><td class="mid">Tener la app de Claude en el iPhone</td><td class="ok">Gratis</td></tr>
+    <tr><td><b>iPhone</b>: Actividad en vivo</td><td>Marcador en la Isla Dinámica y la pantalla de bloqueo, como las apps de deportes.</td><td class="no">Una app nativa de iPhone, un Mac para compilarla y la cuenta de desarrollador de Apple</td><td class="no">99 USD al año</td></tr>
+    <tr><td><b>TV</b></td><td>Nada encima de Netflix: el Chromecast muestra una sola app a la vez. Al volver, Kinora te recibe con «¿Seguimos?».</td><td>—</td><td>—</td></tr>
+  </tbody></table></div>
+  <p class="cap">Límite honesto: Kinora sabe qué abriste y cuándo, pero no lo que pasa dentro de Netflix. «Termina ≈ 10:40» se calcula con la duración del capítulo.</p>
+</section>
+
+<section class="dir">
+  <span class="tag">3 · Las ideas, desarrolladas</span>
+  <h2>Cómo funcionaría cada una</h2>
+  <div class="idc">
+    <div class="idd"><h3>Protector de pantalla vivo</h3><span class="ef">Esfuerzo medio</span><span class="ef free">Gratis</span><span class="ef need">App del TV 1.3</span>
+      <ol><li>Kinora se vuelve el protector de pantalla oficial del Chromecast (en Ajustes, como el de Google).</li><li>Muestra el arte de tus series y de lo que sale hoy, la hora y el clima.</li><li>Si juega tu equipo, aparece el marcador en vivo.</li></ol>
+      <p><b>Supera:</b> el de Apple TV muestra paisajes; Disney+ y Netflix no tienen.</p><p><b>Límite:</b> solo en el Chromecast o Android TV; los TV Samsung y LG no lo permiten.</p></div>
+    <div class="idd"><h3>El celular como control y segunda pantalla</h3><span class="ef">Esfuerzo medio</span><span class="ef need">Necesita la nube</span>
+      <ol><li>El celular y el TV se emparejan solos por estar en la misma familia.</li><li>Buscas en el celular y tocas «Enviar al TV»: el TV abre esa ficha o canal.</li><li>Durante un partido, el celular muestra estadísticas y alineaciones.</li></ol>
+      <p><b>Supera:</b> Netflix y Disney+ solo envían lo suyo; el control del iPhone no da información del partido.</p><p><b>Límite:</b> el TV tiene que tener Kinora abierta.</p></div>
+    <div class="idd"><h3>Pregúntale a Kinora</h3><span class="ef">Esfuerzo medio</span><span class="ef free">Gratis</span>
+      <ol><li>Escribes o dictas: «algo de miedo corto para hoy», «una de risa para ver con los niños».</li><li>Kinora entiende género, duración, con quién y en qué app.</li><li>Responde con 3 opciones de tus apps y el botón para verlas.</li></ol>
+      <p><b>Supera:</b> los demás buscan por título y solo en su catálogo.</p><p><b>Límite:</b> entiende las frases comunes (géneros, tiempo, ánimo, niños); no es una conversación libre.</p></div>
+    <div class="idd"><h3>Ver juntos en cualquier app</h3><span class="ef">Esfuerzo bajo</span><span class="ef need">Necesita la nube</span>
+      <ol><li>Eliges el título y compartes el enlace por WhatsApp.</li><li>Cada uno abre su app (Netflix, Disney+…) y marca «listo» en Kinora.</li><li>Cuenta regresiva común: 3, 2, 1, play. Reacciones con emojis en vivo.</li></ol>
+      <p><b>Supera:</b> Disney+ retiró GroupWatch, Netflix no tiene y SharePlay es solo para Apple.</p><p><b>Límite:</b> Kinora no controla el play de Netflix: sincroniza el arranque, y si alguien pausa, se avisa a los demás.</p></div>
+    <div class="idd"><h3>¿Vale lo que pagas?</h3><span class="ef">Esfuerzo bajo</span><span class="ef free">Gratis</span>
+      <ol><li>Kinora cuenta cuántas veces abres cada app desde aquí.</li><li>Cada mes muestra un resumen por app y por persona de la familia.</li><li>Avisa: «Paramount+: 1 vez en diciembre».</li></ol>
+      <p><b>Supera:</b> ningún servicio te dirá que no lo usas.</p><p><b>Límite:</b> solo cuenta lo que abres desde Kinora, no lo que ves entrando directo a la app.</p></div>
+    <div class="idd"><h3>Primero lo gratis</h3><span class="ef">Esfuerzo bajo</span><span class="ef free">Gratis</span>
+      <ol><li>En cada ficha, si el título está gratis en Pluto TV, ViX o Tubi, aparece arriba en verde.</li><li>En el inicio, una fila «Gratis esta semana» con lo mejor.</li></ol>
+      <p><b>Supera:</b> Apple TV empuja a comprar o alquilar; Netflix y Disney+ no muestran opciones gratis.</p><p><b>Límite:</b> depende de lo que publique TMDB para Colombia.</p></div>
+    <div class="idd"><h3>Perfil infantil con tiempo de pantalla</h3><span class="ef">Esfuerzo medio</span><span class="ef free">Gratis</span>
+      <ol><li>Perfil para niños con diseño simple, colores y solo contenido para su edad.</li><li>Límite diario («45 minutos») y aviso amable antes de que se acabe.</li><li>Para salir del perfil hace falta un PIN.</li></ol>
+      <p><b>Supera:</b> cada app tiene su propio control y ninguna junta el tiempo total.</p><p><b>Límite:</b> el tiempo se controla dentro de Kinora; si el niño abre Netflix directo, Kinora no lo puede frenar.</p></div>
+    <div class="idd"><h3>Tu agenda sin choques</h3><span class="ef">Esfuerzo bajo</span><span class="ef free">Gratis</span>
+      <ol><li>Kinora junta horarios: partidos, estrenos de tus series, la película votada, los programas en vivo.</li><li>Si dos cosas se cruzan, avisa y propone otro orden.</li><li>Con «Avísame», te lo recuerda en el calendario del celular o con Kinora Compañero.</li></ol>
+      <p><b>Supera:</b> ningún servicio conoce lo que harás en las otras apps.</p><p><b>Límite:</b> la duración de las películas y los partidos es aproximada.</p></div>
+  </div>
+</section>
+
+<section class="dir">
+  <span class="tag">4 · Plan</span>
+  <h2>Orden propuesto para construirlo</h2>
+  <div class="phase"><h3>Fase 1 · Ya, sin costo ni cuentas <span>solo en la app web</span></h3><ul><li>Diseño Ambiente en Inicio, fichas, En vivo y Fútbol (celular, PC y TV).</li><li>Kinora Mini en el PC.</li><li>Primero lo gratis · Tu agenda sin choques · Pregúntale a Kinora · ¿Vale lo que pagas? (en cada dispositivo).</li></ul></div>
+  <div class="phase"><h3>Fase 2 · App del TV 1.3 <span>reinstalar una vez desde Downloader</span></h3><ul><li>Protector de pantalla vivo del Chromecast.</li><li>«¿Seguimos?» al volver de otra app.</li></ul></div>
+  <div class="phase"><h3>Fase 3 · Con la nube conectada <span>tu cuenta de Supabase, 5 minutos</span></h3><ul><li>El celular como control y segunda pantalla.</li><li>Ver juntos en cualquier app.</li><li>Avisos al iPhone y al Android (goles, «sale en 10 minutos», votación).</li><li>¿Vale lo que pagas? con toda la familia junta.</li></ul></div>
+  <div class="phase"><h3>Fase 4 · App de Kinora para Android <span>archivo instalable, gratis</span></h3><ul><li>Notificación en vivo fija y widget de inicio.</li><li>Perfil infantil con tiempo de pantalla.</li></ul></div>
+  <p class="cap">El widget del iPhone con la app de Claude se puede hacer en cualquier momento, aparte de estas fases.</p>
+</section>
+<div class="ask2"><b>Tu turno:</b> dime si apruebas el plan tal cual o qué cambiarías (quitar, agregar o cambiar el orden). Con tu visto bueno empiezo por la Fase 1.</div>
+</body>
+</html>
