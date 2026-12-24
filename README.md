@@ -105,6 +105,18 @@ Datos: API pública de ESPN en español (`espn.js` los compacta). Si el navegado
 
 Instalar en el TV: en Google Play del TV instala **Downloader** (de AFTVnews). Luego en Ajustes → Sistema → Información, presiona 7 veces «Compilación del SO de Android TV» para activar las opciones de desarrollador, y en Ajustes → Apps → Seguridad y restricciones → Fuentes desconocidas activa Downloader. En Downloader escribe `https://acostaoscarw-lab.github.io/kinora/tv.apk` e instala.
 
+**Protector de pantalla:** dentro de Kinora aparece solo tras 5 minutos sin usar el control (Perfil → Al abrir Kinora → Protector de pantalla). La app también trae el protector para el sistema (`KinoraDream`). Google TV no deja elegirlo en Ajustes; se puede activar desde un computador con `adb` (opciones de desarrollador → Depuración por red):
+
+```
+adb connect IP_DEL_TV:5555
+adb shell settings put secure screensaver_components app.kinora.tv/.KinoraDream
+adb shell settings put secure screensaver_enabled 1
+```
+
+Para volver al de Google: Ajustes → Sistema → Modo ambiente, y elegir de nuevo una opción.
+
+**¿Seguimos?:** al volver de Netflix, Disney+ u otra app abierta desde Kinora, el TV pregunta si seguir ahí o ver otra cosa. En el celular y el PC sale una tarjeta abajo.
+
 Compilar: `android/build.sh` (ver el encabezado del script). La clave de firma no está en el repositorio: una versión firmada con otra clave obliga a desinstalar la anterior antes de instalarla.
 
 ## Siguientes pasos posibles

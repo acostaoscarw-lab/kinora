@@ -61,7 +61,8 @@ public class MainActivity extends Activity {
     WebChromeClient.CustomViewCallback customCb;
     final Handler handler = new Handler();
     boolean loaded = false, awake = false;
-    long backAt = 0, pausedAt = 0;
+    long backAt = 0, pausedAt = 0, leftAt = 0;
+    int pendingWelcome = 0;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -82,7 +83,7 @@ public class MainActivity extends Activity {
         // (sin conexión sigue abriendo gracias a la copia que guarda la propia app web).
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.clearCache(true);
-        s.setUserAgentString(s.getUserAgentString() + " KinoraTV/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " KinoraTV/1.3");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // videos de YouTube dentro de Kinora
 
@@ -101,6 +102,7 @@ public class MainActivity extends Activity {
                     splash.setVisibility(View.GONE);
                     web.requestFocus();
                 }
+                if (pendingWelcome > 0) { welcome(pendingWelcome, 1500); pendingWelcome = 0; }
             }
 
             @Override
@@ -156,12 +158,12 @@ public class MainActivity extends Activity {
                 if (!installed(pkg)) continue;
                 if (deepLink(host, uri.getPath())) { // abre el título o el video exacto
                     Intent v = new Intent(Intent.ACTION_VIEW, uri).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    if (v.resolveActivity(pm) != null) { try { startActivity(v); return; } catch (Exception e) { /* abre la app */ } }
+                    if (v.resolveActivity(pm) != null) { try { startActivity(v); leftAt = System.currentTimeMillis(); return; } catch (Exception e) { /* abre la app */ } }
                 }
                 Intent l = pm.getLeanbackLaunchIntentForPackage(pkg);
                 if (l == null) l = pm.getLaunchIntentForPackage(pkg);
                 if (l != null) {
-                    try { startActivity(l.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); toast("Abriendo " + app[1]); return; } catch (Exception e) { /* siguiente */ }
+                    try { startActivity(l.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); leftAt = System.currentTimeMillis(); toast("Abriendo " + app[1]); return; } catch (Exception e) { /* siguiente */ }
                 }
             }
             toast(app[1] + " no está instalada en este TV. Te llevamos a Google Play.");
@@ -233,10 +235,17 @@ public class MainActivity extends Activity {
         web.requestFocus();
     }
 
-    /** Mientras haya un video en reproducción, el TV no entra en protector de pantalla. */
+    /** Al volver de Netflix, Disney+…: Kinora pregunta «¿Seguimos?». */
+    void welcome(final int mins, long delay) {
+        handler.postDelayed(new Runnable() { @Override public void run() {
+            web.evaluateJavascript("window.KinoraWelcomeBack&&window.KinoraWelcomeBack(" + mins + ")", null);
+        } }, delay);
+    }
+
+    /** Mientras haya un video en reproducción (o el protector de Kinora), el TV no entra en su protector de pantalla. */
     final Runnable keepAwake = new Runnable() {
         @Override public void run() {
-            web.evaluateJavascript("(function(){var v=document.querySelectorAll('video');for(var i=0;i<v.length;i++)if(!v[i].paused&&!v[i].ended)return 1;return document.querySelector('.ytlive')?1:0})()",
+            web.evaluateJavascript("(function(){var v=document.querySelectorAll('video');for(var i=0;i<v.length;i++)if(!v[i].paused&&!v[i].ended)return 1;return document.querySelector('.ytlive')||document.body.classList.contains('protector-on')?1:0})()",
                 new ValueCallback<String>() {
                     @Override public void onReceiveValue(String r) {
                         boolean on = "1".equals(r) || custom != null;
@@ -281,8 +290,11 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); web.onPause(); CookieManager.getInstance().flush(); }
     @Override protected void onResume() {
         super.onResume(); web.onResume();
+        int away = leftAt > 0 ? (int) ((System.currentTimeMillis() - leftAt) / 60000) : 0;
+        leftAt = 0;
         // Si Kinora quedó en segundo plano un buen rato (por ejemplo, viendo Netflix), se recarga para traer lo nuevo
-        if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 20 * 60 * 1000 && custom == null) web.reload();
+        if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 20 * 60 * 1000 && custom == null) { pendingWelcome = away; web.reload(); }
+        else if (away >= 1) welcome(away, 600);
     }
     @Override protected void onDestroy() { handler.removeCallbacks(keepAwake); web.destroy(); super.onDestroy(); }
 }

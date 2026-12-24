@@ -2454,7 +2454,8 @@
         '<button class="chip' + (S.intro !== false ? ' on' : '') + '" data-act="intro" aria-pressed="' + (S.intro !== false) + '">Intro al abrir</button>' +
         '<button class="chip' + (S.introSnd !== false ? ' on' : '') + '" data-act="introsnd" aria-pressed="' + (S.introSnd !== false) + '">Sonido de la intro</button>' +
         '<button class="chip" data-act="introtest">Ver la intro</button>' +
-        (S.key ? '<button class="chip' + (S.heroVid !== false ? ' on' : '') + '" data-act="herovid" aria-pressed="' + (S.heroVid !== false) + '">Tráilers en la portada</button>' : '') + '</div>' +
+        (S.key ? '<button class="chip' + (S.heroVid !== false ? ' on' : '') + '" data-act="herovid" aria-pressed="' + (S.heroVid !== false) + '">Tráilers en la portada</button>' : '') +
+        (tvLike() ? '<button class="chip' + (S.protector !== false ? ' on' : '') + '" data-act="protoggle" aria-pressed="' + (S.protector !== false) + '">Protector de pantalla</button><button class="chip" data-act="protest">Ver el protector</button>' : '') + '</div>' +
         '<p class="note" style="margin-top:10px">En iPhone, el sonido no se escucha si el teléfono está en silencio.</p></div>' +
 
       '<div class="box"><h2>País</h2><p>Define en qué apps aparece cada título.</p><div class="field"><select id="region" aria-label="País">' +
@@ -2496,7 +2497,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 30; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 31; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2527,7 +2528,7 @@
     '.em{padding:18px 16px;color:#bbb}';
   function watchStart(a, link) {
     var dlg = link.closest('[role=dialog]'), t = link.getAttribute('data-wt') || (dlg && dlg.querySelector('h1') ? dlg.querySelector('h1').textContent : '') || '';
-    S.watching = { app: a.n, t: t, at: Date.now(), dur: +link.getAttribute('data-dur') || 0 }; persist();
+    S.watching = { app: a.n, t: t, at: Date.now(), dur: +link.getAttribute('data-dur') || 0, href: link.href }; persist();
     if (miniOk() && miniPip() && S.miniAuto !== false && !mini.win) openMini().catch(function () {}); // se abre sola solo donde puede flotar encima
     else if (mini.win) drawMini();
   }
@@ -2574,6 +2575,105 @@
     h += '<div class="bt"><button data-m="back">Volver a Kinora</button><button data-m="close">Cerrar</button></div>';
     box.innerHTML = h;
   }
+  /* ---------- Protector de pantalla vivo: reloj, clima, arte en movimiento, marcadores y agenda ---------- */
+  var prot = { el: null, slides: [], i: 0, t1: 0, t2: 0, t3: 0, since: 0, wx: null, wxAt: 0 };
+  var WX = { 0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️', 45: '🌫️', 48: '🌫️', 51: '🌦️', 53: '🌦️', 55: '🌧️', 61: '🌧️', 63: '🌧️', 65: '🌧️', 80: '🌦️', 81: '🌧️', 82: '⛈️', 95: '⛈️', 96: '⛈️', 99: '⛈️' };
+  function tvLike() { return /KinoraTV\/|SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast/i.test(navigator.userAgent); }
+  function weather() { // Open-Meteo, gratis y sin clave; Bogotá mientras no haya otra ciudad
+    if (prot.wx && Date.now() - prot.wxAt < 30 * 6e4) return Promise.resolve(prot.wx);
+    return fetch('https://api.open-meteo.com/v1/forecast?latitude=4.711&longitude=-74.072&current=temperature_2m,weather_code&timezone=America%2FBogota')
+      .then(function (r) { return r.json(); }).then(function (d) { prot.wxAt = Date.now(); return (prot.wx = { t: Math.round(d.current.temperature_2m), i: WX[d.current.weather_code] || '🌡️' }); }).catch(function () { return prot.wx; });
+  }
+  function protSlides() { // arte de tus series, de lo que sale hoy y de Kinora
+    var out = [], seen = {};
+    function add(img, title, why) { if (img && !seen[img] && out.length < 12) { seen[img] = 1; out.push({ img: img, t: title, why: why }); } }
+    var jobs = (homeFollows || []).slice(0, 4).map(function (o) { return backdrop(o.it).then(function (b) { add(b, o.it.title, o.label || 'Una de tus series'); }, function () {}); });
+    jobs.push((S.key ? tmdb('/trending/all/day').then(function (d) { (d.results || []).filter(function (x) { return x.backdrop_path && x.media_type !== 'person'; }).slice(0, 6).forEach(function (x) { add(IMG + 'w1280' + x.backdrop_path, x.title || x.name, 'Tendencia hoy'); }); })
+      : freshShows().then(function (l) { return Promise.all(l.slice(0, 5).map(function (x) { return backdrop(x).then(function (b) { add(b, x.title, 'Capítulo nuevo esta semana'); }); })); })).catch(function () {}));
+    return Promise.all(jobs).then(function () { filmsOf('kin').forEach(function (f) { var it = filmItem(f); add(it.back, it.title, 'Película completa en Kinora'); }); return out; });
+  }
+  function protDraw() {
+    if (!prot.el) return;
+    var now = new Date(), live = (fut.m || []).filter(function (m) { return m.st === 'in'; }).sort(function (a, b) { return mineIn(b) - mineIn(a); }).slice(0, 2);
+    var nxt = agendaItems(homeFollows).filter(function (x) { return x.at > Date.now(); }).slice(0, 2);
+    prot.el.querySelector('.pt-clock').innerHTML = esc(now.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }).replace(/\s?a\.?\s?m\.?/i, '').replace(/\s?p\.?\s?m\.?/i, '')) +
+      '<small>' + esc(cap(now.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }))) + (prot.wx ? ' · ' + prot.wx.i + ' ' + prot.wx.t + '° Bogotá' : '') + '</small>';
+    prot.el.querySelector('.pt-side').innerHTML = live.map(function (m) {
+      return '<div class="pt-score"><img src="' + esc(m.h.logo) + '" alt=""><b>' + esc(m.h.g + ' – ' + m.a.g) + '</b><img src="' + esc(m.a.logo) + '" alt=""><em>' + esc(m.clock || 'En vivo') + '</em></div>';
+    }).join('') + (nxt.length ? '<div class="pt-agenda">' + nxt.map(function (x) { return '<span><b>' + esc(hm(x.at)) + '</b> ' + esc(x.t) + '</span>'; }).join('') + '</div>' : '');
+  }
+  function protShow(i) {
+    if (!prot.el || !prot.slides.length) return;
+    var sl = prot.slides[i % prot.slides.length], layer = document.createElement('div');
+    layer.className = 'pt-img'; layer.style.backgroundImage = "url('" + sl.img.replace(/'/g, '%27') + "')";
+    var box = prot.el.querySelector('.pt-imgs'); box.appendChild(layer);
+    requestAnimationFrame(function () { layer.classList.add('on'); });
+    setTimeout(function () { while (box.children.length > 1) box.removeChild(box.firstChild); }, 2600);
+    prot.el.querySelector('.pt-what').innerHTML = '<b>' + esc(sl.t || '') + '</b><small>' + esc(sl.why || '') + '</small>';
+    ambColor(sl.img).then(function (c) { if (c && prot.el) prot.el.style.setProperty('--amb', c.join(',')); });
+  }
+  function protectorOn(dream) {
+    if (prot.el) return;
+    stopPreview();
+    var el = prot.el = document.createElement('div'); el.className = 'protector'; el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<div class="pt-imgs"></div><div class="pt-veil"></div><img class="pt-logo" src="icons/mark.svg" alt=""><div class="pt-clock"></div><div class="pt-what"></div><div class="pt-side"></div>' + (dream ? '' : '<p class="pt-hint">Presiona cualquier botón para volver</p>');
+    document.body.appendChild(el); document.body.classList.add('protector-on'); prot.since = Date.now();
+    weather().then(protDraw); protDraw();
+    protSlides().then(function (l) { prot.slides = l; prot.i = 0; protShow(0); });
+    prot.t1 = setInterval(function () { prot.i++; protShow(prot.i); }, 20000);
+    prot.t2 = setInterval(function () {
+      protDraw();
+      if ((fut.m || []).some(function (m) { return m.st === 'in'; })) loadFut(true).then(protDraw);
+      if (!dream && Date.now() - prot.since > 2 * 36e5) protectorOff(); // después de 2 h deja que el TV se apague solo
+    }, 30000);
+  }
+  function protectorOff() {
+    if (!prot.el) return;
+    clearInterval(prot.t1); clearInterval(prot.t2);
+    prot.el.remove(); prot.el = null; document.body.classList.remove('protector-on');
+  }
+  window.KinoraProtector = function (on) { if (on) protectorOn(true); else protectorOff(); };
+  // En el TV: tras 5 minutos sin tocar el control y sin video, aparece el protector
+  (function () {
+    var last = Date.now();
+    function wake(e) {
+      last = Date.now();
+      if (prot.el && location.hash !== '#protector') { if (e && e.type === 'keydown') { e.preventDefault(); e.stopPropagation(); } protectorOff(); }
+    }
+    ['keydown', 'pointerdown', 'touchstart', 'wheel'].forEach(function (ev) { document.addEventListener(ev, wake, true); });
+    setInterval(function () {
+      if (!tvLike() || prot.el || S.protector === false || !S.onb) return;
+      var playing = [].some.call(document.querySelectorAll('video'), function (v) { return !v.paused && !v.ended; }) || document.querySelector('.ytlive') || window.KinoraPlayerOpen || document.querySelector('.hvid');
+      if (playing) { last = Date.now(); return; }
+      if (Date.now() - last > 5 * 6e4) protectorOn(false);
+    }, 15000);
+  })();
+  /* ---------- ¿Seguimos?: al volver de la app donde estabas viendo ---------- */
+  function welcomeBack(mins, soft) {
+    var w = S.watching;
+    if (!w || Date.now() - w.at > 6 * 36e5 || !S.onb || prot.el) return;
+    var live = (fut.m || []).filter(function (m) { return m.st === 'in' && mineIn(m); })[0];
+    var nxt = agendaItems(homeFollows).filter(function (x) { return x.at > Date.now() && x.t !== w.t; })[0];
+    var acts = '<a class="btn main" href="' + esc(w.href || '#') + '" target="_blank" rel="noopener">' + ic('play') + 'Volver a ' + esc(w.app) + '</a>' +
+      '<button class="btn" data-act="tonight">' + ic('spark') + 'Ver otra cosa</button>' +
+      (live ? '<button class="btn" data-act="match" data-id="' + esc(live.id) + '">⚽ ' + esc(live.h.n + ' ' + live.h.g + '-' + live.a.g + ' ' + live.a.n) + '</button>' : '');
+    var body = '<p class="wb-k">¿Seguimos?</p><h2>' + esc(w.t || 'Lo que veías en ' + w.app) + '</h2><p class="note">' + esc(w.app) + ' · hace ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min') + '</p>' +
+      (nxt ? '<p class="wb-next">Luego: <b>' + esc(nxt.t) + '</b> · ' + esc(hm(nxt.at)) + (nxt.app ? ' · ' + esc(nxt.app) : '') + '</p>' : '') + '<div class="acts">' + acts + '</div>';
+    if (soft) { // celular o PC: una tarjeta abajo que se cierra sola
+      var old = document.querySelector('.wbcard'); if (old) old.remove();
+      var c = document.createElement('div'); c.className = 'wbcard'; c.innerHTML = '<button class="x" data-act="wbclose" aria-label="Cerrar">' + ic('x') + '</button>' + body;
+      document.body.appendChild(c); setTimeout(function () { if (c.parentNode) c.remove(); }, 20000);
+    } else { openLayer('<div class="welcome">' + body + '</div>', 'sheet wbsheet'); setTimeout(function () { var b = $layer.querySelector('.welcome .btn'); if (b) { b.classList.add('kf'); b.focus({ preventScroll: true }); } }, 60); }
+  }
+  window.KinoraWelcomeBack = function (mins) { welcomeBack(Math.max(1, Math.round(mins || 0)), false); };
+  (function () { // en el celular y el PC: al volver a Kinora después de abrir algo en otra app
+    var hiddenAt = 0;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { if (S.watching && Date.now() - S.watching.at < 15000) hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > 3 * 6e4 && !/KinoraTV\//.test(navigator.userAgent)) welcomeBack(Math.round((Date.now() - hiddenAt) / 6e4), true);
+      hiddenAt = 0;
+    });
+  })();
   /* ---------- ¿Vale lo que pagas?: cuántas veces abres cada app desde Kinora ---------- */
   function ymNow() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
   function countOpen(href) {
@@ -2678,6 +2778,9 @@
       case 'intro': S.intro = S.intro === false; save(); route(); break;
       case 'introsnd': S.introSnd = S.introSnd === false; save(); route(); break;
       case 'mini': openMini().then(function () { if (!miniPip()) toast('Con Chrome o Edge, Kinora Mini queda siempre encima de las demás ventanas'); }, function () { toast('El navegador bloqueó la ventana. Permite ventanas emergentes para Kinora.'); }); break;
+      case 'wbclose': var wc = document.querySelector('.wbcard'); if (wc) wc.remove(); break;
+      case 'protest': protectorOn(false); break;
+      case 'protoggle': S.protector = S.protector === false; save(); route(); break;
       case 'herovid': S.heroVid = S.heroVid === false; save(); route(); break;
       case 'introtest': if (window.KinoraIntro) window.KinoraIntro.play(S.introSnd !== false); break;
       case 'prof': S.cur = el.getAttribute('data-id'); save(); toast('Hola, ' + prof().name); route(); break;
@@ -2801,6 +2904,7 @@
   setTimeout(function () { if (!document.createElement('video').canPlayType('application/vnd.apple.mpegurl')) loadHls(); }, 4000);
   function launch() {
     setTimeout(goalWatch, 20000);
+    if (location.hash === '#protector') { S.onb = S.onb || 0; loadFut().catch(function () {}); protectorOn(true); return; }
     if (handleLink()) return;
     syncNow();
     if (!S.onb || SNAP || S.intro === false || !window.KinoraIntro) { route(); return; }

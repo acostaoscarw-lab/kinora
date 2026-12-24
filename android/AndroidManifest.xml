@@ -3,8 +3,8 @@
      y abre Netflix, Disney+, HBO Max, YouTube… en sus apps del TV. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.kinora.tv"
-    android:versionCode="3"
-    android:versionName="1.2">
+    android:versionCode="4"
+    android:versionName="1.3">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="29" />
 
@@ -35,5 +35,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Protector de pantalla del sistema (en Google TV se activa con adb; ver README) -->
+        <service
+            android:name=".KinoraDream"
+            android:exported="true"
+            android:label="Kinora"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
