@@ -2417,7 +2417,7 @@
       '<form class="field" id="profform" hidden style="margin-top:14px"><input id="profname" placeholder="Nombre" maxlength="20" autocomplete="off"><button class="btn acc">Crear perfil</button></form>' +
       (S.profiles.length > 1 ? '<p style="margin:12px 0 0"><button class="btn sm ghost" data-act="delprof">Borrar el perfil «' + esc(prof().name) + '»</button></p>' : '') + '</div>' +
 
-      '<div class="box"><h2>Mis apps</h2><p>Toca las que tienes. Las destacamos, abrimos los títulos ahí y aparecen en tu inicio.</p>' + appsGrid() + '</div>' + usageBox() +
+      '<div class="box"><h2>Mis apps</h2><p>Toca las que tienes. Las destacamos, abrimos los títulos ahí y aparecen en tu inicio.</p>' + appsGrid() + '</div>' + pushBox() + usageBox() +
 
       ('<div class="box"><h2>Películas y «dónde ver» en español</h2>' + (S.key ? '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Activado</span>' : '<span class="status">No activado</span>') +
       '<p>Kinora usa TMDB, la base de datos de cine más grande, gratuita para uso personal.</p>' +
@@ -2469,7 +2469,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 35; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 36; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2826,6 +2826,65 @@
     return a;
   }
   document.addEventListener('click', function (e) { var l = e.target.closest && e.target.closest('a[href^="http"]'); if (l && !l.closest('.prov .note')) { var a = countOpen(l.href); if (a) watchStart(a, l); } }, true);
+  /* ---------- Avisos al celular con la app cerrada (Web Push + función kinora-push en la nube) ---------- */
+  var push = { st: '', pub: '' };
+  function pushUrl() { return S.sync ? S.sync.u.replace(/\/+$/, '') + '/functions/v1/kinora-push' : ''; }
+  function pushCall(b) { return fetch(pushUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { if (r.status === 404) throw new Error('nofn'); return r.json(); }); }
+  function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function standalone() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+  function pushState() { // '', 'tv', 'nosupport', 'install', 'nocloud', 'checking', 'nofn', 'ready', 'on', 'denied'
+    if (tvLike()) return 'tv';
+    if (isIOS() && !standalone()) return 'install';
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.Notification) return 'nosupport';
+    if (!S.sync) return 'nocloud';
+    if (Notification.permission === 'denied') return 'denied';
+    return push.st || 'checking';
+  }
+  function pushCheck() {
+    if (push.busy || !S.sync) return; push.busy = 1;
+    pushCall({ vapid: true }).then(function (d) {
+      push.pub = d.pub;
+      return navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) { push.st = sub && S.pushOn ? 'on' : 'ready'; });
+    }).catch(function () { push.st = 'nofn'; }).then(function () { push.busy = 0; if (current() === 'perfil') { var b = document.getElementById('pushbox'); if (b) b.outerHTML = pushBox(); } });
+  }
+  function b64u(s) { var p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function pushPrefs() { var p = S.pushPrefs || {}; return { goals: p.goals || 'mine', kick: p.kick !== false, eps: p.eps !== false }; }
+  function pushOn() {
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') { toast('Sin permiso no podemos avisarte. Puedes darlo en Ajustes → Notificaciones → Kinora.'); route(); return; }
+      return navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription().then(function (old) { return old || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(push.pub) }); }); })
+        .then(function (sub) { return pushCall({ fam: S.sync.f, prof: S.cur, sub: sub.toJSON(), prefs: pushPrefs(), test: true }); })
+        .then(function () { S.pushOn = true; save(); push.st = 'on'; toast('Avisos activados: te llegó uno de prueba'); route(); });
+    }).catch(function () { toast('No se pudieron activar los avisos. Intenta de nuevo.'); });
+  }
+  function pushSave() { // guarda las preferencias en la nube
+    navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) { if (sub) return pushCall({ fam: S.sync.f, prof: S.cur, sub: sub.toJSON(), prefs: pushPrefs() }); }).catch(function () {});
+  }
+  function pushOff() {
+    navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) return; var ep = sub.endpoint; return sub.unsubscribe().then(function () { return pushCall({ fam: S.sync.f, unsub: ep }); });
+    }).catch(function () {}).then(function () { S.pushOn = false; save(); push.st = 'ready'; route(); });
+  }
+  function pushBox() {
+    var st = pushState(), head = '<div class="box" id="pushbox"><h2>Avisos en este ' + (devLabel() === 'PC' ? 'PC' : 'celular') + '</h2>';
+    if (st === 'tv') return '';
+    if (st === 'checking') { setTimeout(pushCheck, 0); return head + '<p class="note">Revisando…</p></div>'; }
+    if (st === 'install') return head + '<p>«¡Gol de tu equipo!», «Empieza en 10 minutos», «Capítulo nuevo de tu serie», aunque Kinora esté cerrada.</p><p>En el iPhone los avisos funcionan con Kinora en la pantalla de inicio: en Safari toca <b>Compartir</b> → <b>Agregar a inicio</b>, ábrela desde ese ícono y vuelve aquí.</p></div>';
+    if (st === 'nosupport') return head + '<p class="note">Este navegador no recibe avisos. En iPhone necesitas iOS 16.4 o más nuevo.</p></div>';
+    if (st === 'nocloud') return head + '<p>Primero conecta la nube (arriba, en «Sincroniza tus dispositivos»): los avisos salen de ahí.</p></div>';
+    if (st === 'denied') return head + '<p>Bloqueaste los avisos de Kinora. Actívalos en <b>Ajustes → Notificaciones → Kinora</b> y vuelve aquí.</p></div>';
+    if (st === 'nofn' && !push.txt) push.txt = Promise.all(['supabase/kinora-push.ts', 'supabase/push.sql'].map(function (u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.text(); }); })).then(function (l) { push.code = l[0]; push.sql = l[1]; });
+    if (st === 'nofn') return head + '<span class="status">Falta un paso en la nube</span><p>Los avisos los manda un pequeño programa en tu nube de Supabase. Se instala una sola vez (unos 5 minutos, mejor desde el PC):</p>' +
+      '<ol class="steps"><li>En Supabase, entra a <b>Edge Functions</b> → <b>Deploy a new function</b> → <b>Via Editor</b>.</li><li>Ponle de nombre <b>kinora-push</b>, borra lo que trae, pega el programa y toca <b>Deploy</b>. <button class="btn sm" data-act="pushcode">Copiar programa</button></li>' +
+      '<li>En esa función, entra a <b>Details</b> (o <b>Settings</b>), apaga <b>Verify JWT</b> (o «Enforce JWT verification») y guarda.</li><li>En <b>SQL Editor</b>, pega este código y toca <b>Run</b>. <button class="btn sm" data-act="pushsql">Copiar código</button></li><li>Vuelve aquí y toca <b>Revisar</b>.</li></ol>' +
+      '<button class="btn acc" data-act="pushrecheck">Revisar</button></div>';
+    var p = pushPrefs(), chip = function (k, v, label) { var on = p[k] === v; return '<button class="chip' + (on ? ' on' : '') + '" data-act="pushpref" data-k="' + k + '" data-v="' + v + '" aria-pressed="' + on + '">' + label + '</button>'; };
+    if (st === 'ready') return head + '<p>«¡Gol de tu equipo!», «Empieza en 10 minutos», «Capítulo nuevo de tu serie», aunque Kinora esté cerrada.</p><button class="btn acc" data-act="pushon">Activar avisos</button></div>';
+    return head + '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Activados para ' + esc(prof().name) + '</span>' +
+      '<p class="note">Goles</p><div class="chips">' + chip('goals', 'mine', 'De mis equipos') + chip('goals', 'all', 'Toda la Premier') + chip('goals', 'off', 'No') + '</div>' +
+      '<div class="chips">' + chip('kick', true, 'Partido por empezar') + chip('eps', true, 'Capítulos nuevos') + '</div>' +
+      '<p class="note">Avisa de los equipos con estrella en Fútbol y de las series con campana.</p><button class="btn ghost" data-act="pushoff">Desactivar en este ' + (devLabel() === 'PC' ? 'PC' : 'celular') + '</button></div>';
+  }
   function usageBox() {
     var m = (S.usage || {})[ymNow()] || {}, tot = {}, day = new Date().getDate(), devs = Object.keys(m).length;
     Object.keys(m).forEach(function (dv) { for (var pid in m[dv]) for (var k in m[dv][pid]) tot[k] = (tot[k] || 0) + m[dv][pid][k]; });
@@ -2922,6 +2981,12 @@
       case 'protest': protectorOn(false); break;
       case 'protoggle': S.protector = S.protector === false; save(); route(); break;
       case 'pairsend': pairSendUI(); break;
+      case 'pushon': pushOn(); break;
+      case 'pushoff': pushOff(); break;
+      case 'pushrecheck': push.st = ''; route(); break;
+      case 'pushpref': (function () { var k = el.getAttribute('data-k'), v = el.getAttribute('data-v'), pp = S.pushPrefs = S.pushPrefs || {}; if (k === 'goals') pp.goals = v; else pp[k] = pp[k] === false; save(); pushSave(); route(); })(); break;
+      case 'pushcode': (push.code ? copyText(push.code) : Promise.reject()).then(function () { toast('Programa copiado: pégalo en el editor de Supabase'); }, function () { toast('No se pudo copiar'); }); break;
+      case 'pushsql': (push.sql ? copyText(push.sql.replace('KINORA_FUNCTION_URL', pushUrl())) : Promise.reject()).then(function () { toast('Código copiado: pégalo en SQL Editor y toca Run'); }, function () { toast('No se pudo copiar'); }); break;
       case 'pairhide': S.pairHide = true; save(); pairStop(); route(); break;
       case 'sendtv':
         if (el.getAttribute('data-match')) sendToTV({ k: 'match', id: el.getAttribute('data-match') });
@@ -3072,5 +3137,5 @@
       onManage: function () { if (current() === 'perfil') route(); else location.hash = 'perfil'; } });
   }
   launch();
-  try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
 })();

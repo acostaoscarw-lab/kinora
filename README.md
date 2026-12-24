@@ -78,6 +78,10 @@ Perfiles, Mi lista, «Seguir viendo», apps y clave de TMDB se comparten entre t
 
 Cómo funciona: los datos de la familia viven en una sola fila, cuyo id es un código aleatorio de 32 caracteres que solo viaja al conectar un dispositivo (código o enlace de invitación). La tabla no se puede leer directamente (RLS sin políticas); solo dos funciones (`kinora_get`, `kinora_put`) con ese código. «Ver juntos» usa Supabase Realtime (Broadcast y Presence) sin guardar nada. La clave *anon/publishable* es pública por diseño. Los proyectos gratuitos se pausan tras 7 días sin uso; se reactivan desde el panel de Supabase.
 
+## Avisos al celular con la app cerrada
+
+«¡Gol de tu equipo!», «Empieza en 10 minutos», «Final» y «Capítulo nuevo de tu serie», aunque Kinora esté cerrada (en iPhone, con Kinora agregada a la pantalla de inicio, iOS 16.4+). Los manda la función [`supabase/kinora-push.ts`](supabase/kinora-push.ts), que corre en la nube de la familia cada minuto (pg_cron, [`supabase/push.sql`](supabase/push.sql)) y usa Web Push con claves VAPID que genera y guarda ella misma. Kinora → Perfil → «Avisos en este celular» guía la instalación (copiar el programa y el SQL) y la activación por perfil: goles de mis equipos o de toda la Premier, partido por empezar y capítulos nuevos.
+
 ## Guía de TV
 
 `.github/workflows/epg.yml` corre cada hora; cada 6 horas ejecuta `tools/epg.mjs` (programación de mi.tv para Señal Colombia, Canal Institucional, Caracol, RCN, Canal 1 y Canal Capital) y publica `epg.json` en la rama `epg`, que se reemplaza en cada corrida para no ocupar espacio. La app la lee desde `raw.githubusercontent.com`. GitHub pausa las tareas programadas de un repositorio sin actividad en 60 días: se reactivan en la pestaña Actions.
