@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
         if (path == null) path = "";
         if (host.contains("youtube.com") || host.equals("youtu.be")) return path.length() > 1;
         if (host.contains("netflix.com")) return path.startsWith("/title/") || path.startsWith("/watch/");
-        if (host.contains("disneyplus.com")) return path.contains("/video/") || path.contains("/series/") || path.contains("/movies/");
+        if (host.contains("disneyplus.com")) return path.contains("/browse/") || path.contains("/video/") || path.contains("/series/") || path.contains("/movies/") || path.startsWith("/search") || path.contains("/play/");
         return false;
     }
 

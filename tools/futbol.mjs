@@ -51,12 +51,17 @@ for (const lg of ['col.1', 'eng.1', 'esp.1', 'ita.1', 'ger.1']) {
   } catch (err) { console.error('equipos', lg, String(err)); }
 }
 // Premier League: tabla y ficha de los partidos de los últimos 3 días, de hoy y en juego
-const tables = {}, sum = {};
+const tables = {}, sum = {}, leaders = {}, scheds = {};
 for (const lg of ['eng.1']) {
   try { tables[lg] = C.table(await (await fetch(`${ESPN.replace('/site/v2/', '/v2/')}${lg}/standings?lang=es&region=co`)).json()); } catch (err) { console.error('tabla', lg, String(err)); }
+  try { leaders[lg] = C.leaders(await (await fetch(`${ESPN}${lg}/statistics?lang=es&region=co`)).json()); } catch (err) { console.error('goleadores', lg, String(err)); }
+  scheds[lg] = {};
+  for (const row of (tables[lg] || {}).rows || []) { // calendario de cada equipo, para su página
+    try { scheds[lg][row.id] = C.schedule(await (await fetch(`${ESPN}${lg}/teams/${row.id}/schedule?lang=es&region=co`)).json()); } catch (err) { console.error('calendario', row.id, String(err)); }
+  }
   for (const m of all.filter((x) => x.lg === lg && (x.st === 'in' || Math.abs(x.at - Date.now()) < 3 * 864e5))) {
     try { sum[m.id] = C.summary(await (await fetch(`${ESPN}${lg}/summary?event=${m.id}&lang=es&region=co`)).json()); } catch (err) { console.error('ficha', m.id, String(err)); }
   }
 }
-writeFileSync(new URL('../futbol.json', import.meta.url), JSON.stringify({ got: Math.round(Date.now() / 1000), m: all, teams, tables, sum }));
+writeFileSync(new URL('../futbol.json', import.meta.url), JSON.stringify({ got: Math.round(Date.now() / 1000), m: all, teams, tables, sum, leaders, scheds }));
 console.log(all.length, 'partidos');

@@ -46,7 +46,24 @@
     return { name: ch.name || (d || {}).name || '', season: ((ch.standings || {}).seasonDisplayName) || '', rows: rows };
   }
 
-  var api = { summary: summary, table: table };
+  function leaders(d) { // goleadores y asistidores de la liga
+    return ((d || {}).stats || []).filter(function (x) { return /^(goalsLeaders|assistsLeaders)$/.test(x.name); }).map(function (x) {
+      return { k: x.name === 'goalsLeaders' ? 'goles' : 'asistencias', rows: (x.leaders || []).slice(0, 15).map(function (l) {
+        var a = l.athlete || {}, t = l.team || a.team || {}, nums = String(l.displayValue || '').match(/\d+/g) || [];
+        return { n: a.displayName || '', tid: String(t.id || ''), tn: t.shortDisplayName || t.displayName || '', v: l.value != null ? Math.round(l.value) : +(nums[1] || 0), pj: +(nums[0] || 0) };
+      }) };
+    });
+  }
+  function schedule(d) { // partidos del equipo en la temporada (para su página)
+    return ((d || {}).events || []).map(function (e) {
+      var c = (e.competitions || [])[0] || {}, cs = c.competitors || [];
+      var side = function (ha) { var t = cs.filter(function (x) { return x.homeAway === ha; })[0] || {}; var sc = t.score; return { id: String((t.team || {}).id || ''), n: (t.team || {}).shortDisplayName || (t.team || {}).displayName || '', logo: ((t.team || {}).logos || [{}])[0].href || (t.team || {}).logo || '', g: sc == null ? '' : String(typeof sc === 'object' ? sc.displayValue : sc) }; };
+      var st = (((c.status || e.status) || {}).type) || {};
+      return { id: e.id, at: +new Date(e.date), h: side('home'), a: side('away'), st: st.state || 'pre', name: st.name || '' };
+    });
+  }
+
+  var api = { summary: summary, table: table, leaders: leaders, schedule: schedule };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KinoraESPN = api;
 })(typeof window !== 'undefined' ? window : this);

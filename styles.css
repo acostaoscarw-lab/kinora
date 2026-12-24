@@ -806,3 +806,41 @@ h3.mt{font-size:16px;margin-bottom:10px}
 .prev{display:flex;flex-direction:column;gap:10px}
 .prow{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--bg2);border:1px solid var(--line)}
 .prow .pn{flex:1;min-width:0;display:flex;flex-direction:column}.prow .pn small{color:var(--dim);font-size:12.5px}
+/* ---------- Fútbol: jornadas, goleadores, página de equipo ---------- */
+.rnav{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:18px}
+.rnav>div{display:flex;flex-direction:column;align-items:center;min-width:150px}
+.rnav b{font:700 20px Sora,sans-serif}.rnav small{color:var(--dim);font-size:12.5px}
+.rnav .btn.round{width:46px;height:46px;padding:0}.rnav .btn[disabled]{opacity:.3}
+.trow button.tt{background:none;border:0;color:inherit;padding:0;font:inherit;cursor:pointer}
+.leaders{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:16px}
+@media(max-width:760px){.leaders{grid-template-columns:1fr}}
+.leaders h3{font-size:16px;margin:0 0 8px}
+.leaders ol{list-style:none;margin:0;padding:0}
+.leaders li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.leaders li.mine .lp b::after{content:" ★";color:var(--acc)}
+.leaders .lr{width:22px;color:var(--mute);font-weight:700;text-align:right}
+.leaders .lp{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;background:none;border:0;color:inherit;padding:0;text-align:left}
+.leaders .lp b{font-weight:600}.leaders .lp small{color:var(--dim);font-size:12.5px}
+.leaders .lv{font:800 20px Sora,sans-serif;display:flex;flex-direction:column;align-items:flex-end}.leaders .lv small{font:500 11px Inter,sans-serif;color:var(--dim)}
+.tsel{display:flex;flex-direction:column;align-items:center;gap:8px}
+.tsel .tpage{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;color:inherit;padding:6px;border-radius:14px}
+.tsel .tpage b{font-size:14px;font-weight:700}
+.tstar{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--mute);padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:none}
+.tstar svg{width:13px;height:13px}
+.tstar.on{color:var(--bg);background:var(--ink);border-color:var(--ink)}.tstar.on svg{fill:currentColor}
+.linkbtn{background:none;border:0;color:var(--acc2);text-decoration:underline;padding:0;font:inherit}
+.tpagebox{padding:56px 0 20px}
+.thead{display:flex;align-items:center;gap:18px}
+.thead h1{font-size:clamp(26px,4vw,38px);margin:0 0 4px}
+.thead .note{margin:0 0 10px}
+.nextm{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);color:inherit;text-align:center}
+.nm-vs{display:flex;align-items:center;gap:12px;font-size:17px}
+.nm-when{color:var(--mute);font-size:14px}.nm-when b{color:var(--ink)}
+.streak{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:2px}
+.tscor{list-style:none;margin:0;padding-top:0}
+.tscor li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.tscor span{color:var(--mute)}
+.resl{width:100%;display:grid;grid-template-columns:64px 1fr 48px 26px;align-items:center;gap:8px;padding:10px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;text-align:left;font:inherit}
+.resl .rd{color:var(--dim);font-size:13px}
+.resl .ro{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden}
+.resl .rs{font-weight:800;text-align:center}

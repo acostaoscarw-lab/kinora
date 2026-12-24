@@ -90,6 +90,11 @@ Por ahora la pestaña **Fútbol** muestra solo la **Premier League** (las demás
 - **Tabla**: posiciones, puntos, goles, diferencia y los últimos 5 resultados, con las zonas de Champions, Europa League y descenso.
 - **Ficha de cada partido**: resumen (goles con autor y asistencia, tarjetas y cambios), alineaciones con formación, estadísticas y minuto a minuto; antes del partido, cómo llega cada equipo. El resumen en video se abre en ESPN.
 - **Dónde verlo**: todos los partidos en Disney+ Premium (ESPN); el canal exacto no viene en los datos públicos.
+- **Jornadas** con flechas para ir a la anterior o la siguiente (se calculan con los partidos jugados de cada equipo).
+- **Goleadores y asistidores** de la liga.
+- **Página de cada equipo** (desde la tabla, los goleadores o la ficha): próximo partido con cuenta regresiva, racha, últimos resultados, próximos partidos y sus goleadores.
+- **Avisos de gol** mientras Kinora está abierta: de tus equipos, de toda la liga o apagados.
+- **Enlace de Disney+**: el botón busca el partido en Disney+ con los dos equipos; si alguien de la familia pega el enlace exacto del partido (Disney+ → Compartir → Copiar enlace), el botón abre ese partido y el enlace se sincroniza con la nube. Disney no publica esos enlaces, por eso no se pueden obtener solos.
 - **Mis equipos** con la estrella y sus partidos al calendario.
 
 Datos: API pública de ESPN en español (`espn.js` los compacta). Si el navegador no logra leerla, la app usa `futbol.json`, que GitHub Actions publica cada hora en la rama `epg` (`tools/futbol.mjs`), con la tabla y las fichas de los partidos recientes.
