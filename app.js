@@ -660,7 +660,7 @@
   VIEWS.inicio = function () {
     var shows = [], follows = [];
     var p = Promise.all([S.key ? homeTmdb() : homeTvm(), loadEpg(), freshShows().catch(function () { return []; }), followAll().catch(function () { return []; }), loadFut().catch(function () { return null; })])
-      .then(function (r) { shows = r[2] || []; follows = homeFollows = r[3] || []; newToday(follows); futToday(); return r[0]; });
+      .then(function (r) { shows = r[2] || []; follows = homeFollows = r[3] || []; newToday(follows); futToday(); androidSync(); return r[0]; });
     return p.then(function (o) {
       var feat = filmItem(FILMS[0]); feat.ov = FILMS[0].tag + ' ' + FILMS[0].ov;
       var hero = o.hero || [];
@@ -692,7 +692,7 @@
     if (fut.m) {
       var mine = fut.m.filter(function (m) { return (m.st === 'in' || m.st === 'pre') && m.at < end && m.at > now - 2 * 36e5 && mineIn(m); });
       var top = mine.length ? [] : futPick(fut.m).filter(function (m) { return m.st !== 'post' && m.at < end; }).slice(0, 1);
-      mine.concat(top).forEach(function (m) { out.push({ k: 'match', at: m.at, dur: 115, t: m.h.n + ' vs ' + m.a.n, app: 'Disney+', live: true, id: m.id }); });
+      mine.concat(top).forEach(function (m) { out.push({ k: 'match', at: m.at, dur: 115, t: m.h.n + ' vs ' + m.a.n, app: 'Disney+', live: true, id: m.id, mine: mine.indexOf(m) >= 0 }); });
     }
     (follows || []).forEach(function (o) {
       if (!o.ep) return; var w = +epWhen(o.ep), a = appFor(o.it.plat);
@@ -2086,7 +2086,7 @@
       }).join('') + '</div>';
       if (d && d.ve) html += '<p class="note pad">Estadio: ' + esc(d.ve) + '</p>';
     }
-    if (m.st !== 'post') html += dplusBlock(m) + '<div class="pad">' + sendBtn('data-match="' + esc(m.id) + '"') + '</div>';
+    if (m.st !== 'post') html += dplusBlock(m) + '<div class="pad">' + sendBtn('data-match="' + esc(m.id) + '"') + (window.KinoraAndroid ? '<button class="btn" data-act="livenotif" data-id="' + esc(m.id) + '" data-l="' + esc(m.h.n + ' vs ' + m.a.n) + '">⚽ Marcador en las notificaciones</button>' : '') + '</div>';
     if (m.st === 'pre') html += '<div class="pad mt"><button class="btn" data-act="mics" data-id="' + esc(m.id) + '">' + ic('cal') + 'Agregar a mi calendario</button></div>';
     return html;
   }
@@ -2441,7 +2441,7 @@
       kidAdmin() +
       (S.profiles.length > 1 && !isKid() ? '<p style="margin:12px 0 0"><button class="btn sm ghost" data-act="delprof">Borrar el perfil «' + esc(prof().name) + '»</button></p>' : '') + '</div>' +
 
-      '<div class="box"><h2>Mis apps</h2><p>Toca las que tienes. Las destacamos, abrimos los títulos ahí y aparecen en tu inicio.</p>' + appsGrid() + '</div>' + pushBox() + usageBox() +
+      '<div class="box"><h2>Mis apps</h2><p>Toca las que tienes. Las destacamos, abrimos los títulos ahí y aparecen en tu inicio.</p>' + appsGrid() + '</div>' + androidBox() + pushBox() + usageBox() +
 
       ('<div class="box"><h2>Películas y «dónde ver» en español</h2>' + (S.key ? '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Activado</span>' : '<span class="status">No activado</span>') +
       '<p>Kinora usa TMDB, la base de datos de cine más grande, gratuita para uso personal.</p>' +
@@ -2493,7 +2493,7 @@
   }
 
   /* ================= Bienvenida ================= */
-  var onbStep = 1, BUILD = 37; // súbelo junto con la versión de sw.js
+  var onbStep = 1, BUILD = 39; // súbelo junto con la versión de sw.js
   function onboarding() {
     if (S.onbStep === 2) onbStep = 2; // ya dio su nombre en una visita anterior
     drawNav();
@@ -2748,7 +2748,7 @@
   }
   /* ---------- El celular como control: «Enviar al TV» por el canal de la familia (nube) ---------- */
   var home = { ch: null, key: '', tvs: [] };
-  function devLabel() { return tvLike() ? 'TV' : ('ontouchstart' in window && innerWidth < 900) ? 'Celular' : 'PC'; }
+  function devLabel() { return tvLike() ? 'TV' : window.KinoraAndroid || ('ontouchstart' in window && innerWidth < 900) ? 'Celular' : 'PC'; }
   function homeJoin() {
     var c = S.sync; if (!c || !window.KinoraCloud) { if (home.ch) { home.ch.close(); home.ch = null; } return; }
     var key = c.u + '|' + c.f; if (home.ch && home.key === key) return;
@@ -2858,6 +2858,7 @@
   function standalone() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
   function pushState() { // '', 'tv', 'nosupport', 'install', 'nocloud', 'checking', 'nofn', 'ready', 'on', 'denied'
     if (tvLike()) return 'tv';
+    if (window.KinoraAndroid) return 'android';
     if (isIOS() && !standalone()) return 'install';
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.Notification) return 'nosupport';
     if (!S.sync) return 'nocloud';
@@ -2892,6 +2893,12 @@
   function pushBox() {
     var st = pushState(), head = '<div class="box" id="pushbox"><h2>Avisos en este ' + (devLabel() === 'PC' ? 'PC' : 'celular') + '</h2>';
     if (st === 'tv') return '';
+    if (st === 'android') {
+      var ap = pushPrefs(), ach = function (k, label) { return '<button class="chip' + (ap[k] ? ' on' : '') + '" data-act="pushpref" data-k="' + k + '" aria-pressed="' + ap[k] + '">' + label + '</button>'; };
+      return head + (KinoraAndroid.notifOn() ? '<span class="status ok">' + ic('check').replace('<svg', '<svg width="16" height="16"') + ' Activados</span>' : '<span class="status">Sin permiso</span><p><button class="btn acc" data-act="notifset">Permitir avisos</button></p>') +
+        '<p>15 minutos antes de cada partido de tus equipos (y el marcador queda fijo en las notificaciones hasta el final, con aviso de cada gol), y cuando sale un capítulo de tus series.</p><div class="chips">' + ach('kick', 'Partidos de mis equipos') + ach('eps', 'Capítulos nuevos') + '</div>' +
+        '<p class="note">Agrega el widget «Kinora hoy» manteniendo presionada la pantalla de inicio → Widgets.</p></div>';
+    }
     if (st === 'checking') { setTimeout(pushCheck, 0); return head + '<p class="note">Revisando…</p></div>'; }
     if (st === 'install') return head + '<p>«¡Gol de tu equipo!», «Empieza en 10 minutos», «Capítulo nuevo de tu serie», aunque Kinora esté cerrada.</p><p>En el iPhone los avisos funcionan con Kinora en la pantalla de inicio: en Safari toca <b>Compartir</b> → <b>Agregar a inicio</b>, ábrela desde ese ícono y vuelve aquí.</p></div>';
     if (st === 'nosupport') return head + '<p class="note">Este navegador no recibe avisos. En iPhone necesitas iOS 16.4 o más nuevo.</p></div>';
@@ -2949,6 +2956,25 @@
     var p = prof(); if (!p || !p.kids || !p.lim || document.hidden) return;
     var u = kidUsed(); u[p.id] = (u[p.id] || 0) + 15; persist(); kidLock();
   }, 15000);
+  /* ---------- App de Android: agenda para avisos y widget ---------- */
+  function androidBox() { // en un celular Android con el navegador: ofrece la app (avisos, marcador en vivo y widget)
+    if (window.KinoraAndroid || tvLike() || !/Android/i.test(navigator.userAgent)) return '';
+    return '<div class="box"><h2>Kinora para Android</h2><p>La app trae avisos de tus partidos y series, el marcador en vivo en las notificaciones y el widget «Kinora hoy».</p>' +
+      '<a class="btn acc" href="kinora.apk" download>Descargar la app</a><p class="note">Al abrir el archivo, Android pide permitir instalar apps de Chrome: acéptalo una vez.</p></div>';
+  }
+  function androidSync() {
+    if (!window.KinoraAndroid) return;
+    var items = agendaItems(homeFollows || []), pp = pushPrefs(), al = [], wid = [];
+    items.forEach(function (x) {
+      if (x.k === 'match' && x.mine && pp.kick) al.push({ id: 'm' + x.id, at: x.at - 15 * 6e4, t: '⚽ En 15 min: ' + x.t, b: 'Premier League · Disney+ Premium (ESPN)', hash: '#futbol', match: String(x.id), label: x.t });
+      if (x.k === 'ep' && pp.eps) al.push({ id: 'e' + x.t, at: x.at, t: 'Capítulo nuevo: ' + x.t, b: x.app ? 'Ya está en ' + x.app : 'Ya salió', hash: '#mi-lista' });
+      wid.push({ t: x.t, b: (x.at <= Date.now() && x.k === 'match' ? 'En vivo' : cap(fmtDay(dstr(new Date(x.at)))) + ' · ' + hm(x.at)) + (x.app ? ' · ' + x.app : '') });
+    });
+    if (!wid.length) wid.push({ t: 'Nada programado por ahora', b: 'Sigue series y equipos para verlos aquí' });
+    try { KinoraAndroid.agenda(JSON.stringify(al)); KinoraAndroid.widget(JSON.stringify(wid.slice(0, 3))); } catch (e) {}
+  }
+  window.KinoraNativeResume = function () { androidSync(); };
+  setInterval(androidSync, 10 * 6e4);
   function usageBox() {
     var m = (S.usage || {})[ymNow()] || {}, tot = {}, day = new Date().getDate(), devs = Object.keys(m).length;
     Object.keys(m).forEach(function (dv) { for (var pid in m[dv]) for (var k in m[dv][pid]) tot[k] = (tot[k] || 0) + m[dv][pid][k]; });
@@ -3045,11 +3071,13 @@
       case 'protest': protectorOn(false); break;
       case 'protoggle': S.protector = S.protector === false; save(); route(); break;
       case 'pairsend': pairSendUI(); break;
+      case 'livenotif': KinoraAndroid.live(el.getAttribute('data-id'), el.getAttribute('data-l')); toast('Listo: el marcador queda en tus notificaciones hasta el final'); break;
+      case 'notifset': KinoraAndroid.notifSettings(); break;
       case 'kidunlock': (function () { var kp = prof(); askPin(kp, function () { var other = S.profiles.filter(function (x) { return !x.kids; })[0]; if (other) { S.cur = other.id; save(); } else { kp.lim = 0; save(); } kidLock(); route(); }, 'Tiempo terminado'); })(); break;
       case 'pushon': pushOn(); break;
       case 'pushoff': pushOff(); break;
       case 'pushrecheck': push.st = ''; route(); break;
-      case 'pushpref': (function () { var k = el.getAttribute('data-k'), v = el.getAttribute('data-v'), pp = S.pushPrefs = S.pushPrefs || {}; if (k === 'goals') pp.goals = v; else pp[k] = pp[k] === false; save(); pushSave(); route(); })(); break;
+      case 'pushpref': (function () { var k = el.getAttribute('data-k'), v = el.getAttribute('data-v'), pp = S.pushPrefs = S.pushPrefs || {}; if (k === 'goals') pp.goals = v; else pp[k] = pp[k] === false; save(); if (window.KinoraAndroid) androidSync(); else pushSave(); route(); })(); break;
       case 'pushcode': (push.code ? copyText(push.code) : Promise.reject()).then(function () { toast('Programa copiado: pégalo en el editor de Supabase'); }, function () { toast('No se pudo copiar'); }); break;
       case 'pushsql': (push.sql ? copyText(push.sql.replace('KINORA_FUNCTION_URL', pushUrl())) : Promise.reject()).then(function () { toast('Código copiado: pégalo en SQL Editor y toca Run'); }, function () { toast('No se pudo copiar'); }); break;
       case 'pairhide': S.pairHide = true; save(); pairStop(); route(); break;

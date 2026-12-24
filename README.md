@@ -103,6 +103,16 @@ Por ahora la pestaña **Fútbol** muestra solo la **Premier League** (las demás
 
 Datos: API pública de ESPN en español (`espn.js` los compacta). Si el navegador no logra leerla, la app usa `futbol.json`, que GitHub Actions publica cada hora en la rama `epg` (`tools/futbol.mjs`), con la tabla y las fichas de los partidos recientes.
 
+## App para celulares Android
+
+[`kinora.apk`](kinora.apk) (código en `android/phone/`, se compila con `android/build.sh phone`): Kinora a pantalla completa, más lo que la web no puede hacer en Android:
+
+- **Avisos** 15 minutos antes de cada partido de tus equipos y cuando sale un capítulo de tus series (alarmas locales con la agenda que le pasa la web; sin servidor).
+- **Marcador en vivo fijo en las notificaciones** durante el partido (ESPN cada minuto), con aviso de cada gol y del final. Empieza solo con el aviso del partido o con «Marcador en las notificaciones» en la ficha.
+- **Widget «Kinora hoy»** con lo próximo de tu agenda.
+
+En un celular Android, Kinora → Perfil → «Kinora para Android» la descarga.
+
 ## App para Android TV y Chromecast con Google TV
 
 `android/` es una app pequeña (unos 80 KB) que muestra Kinora a pantalla completa y abre «Ver en Netflix», «Ver en Disney+», YouTube, etc. en la app oficial del TV. El contenido sigue viniendo de GitHub Pages, así que se actualiza solo; la app casi nunca hay que reinstalarla.
